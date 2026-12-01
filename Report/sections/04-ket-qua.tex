@@ -238,30 +238,51 @@ LLaMA & MPI+OpenMP & \code{free(): invalid pointer}; segfault do lệch buffer \
 \begin{table}[H]
 \centering
 \small
-\caption{Phân loại lỗi theo tầng, cách phát hiện và kiến thức cần có.}
+\caption{Phân loại lỗi theo tầng, cách phát hiện, kiến thức cần có và mức độ khó
+(sắp xếp tăng dần từ dễ đến khó).}
 \label{tab:taxonomy}
-\begin{tabularx}{\textwidth}{@{}p{2.5cm} X p{3.1cm} p{2.2cm}@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm} X >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{2.4cm} >{\centering\arraybackslash}p{1.8cm}@{}}
 \toprule
-\textbf{Tầng lỗi} & \textbf{Ví dụ quan sát} & \textbf{Cách phát hiện} & \textbf{Kiến thức cần} \\
+\textbf{Tầng lỗi} & \textbf{Ví dụ quan sát} & \textbf{Cách phát hiện} & \textbf{Kiến thức cần} & \textbf{Mức độ khó} \\
 \midrule
-Cú pháp & \code{std::distance} sai kiểu; biến chưa khai báo & Trình biên dịch & C++ cơ bản \\
-API / thư viện & \code{execution\_policy\_tag} không tồn tại; dùng \code{OPENMP\_NUM\_THREADS} cho TBB & Biên dịch hoặc đo số luồng & Hệ sinh thái, phiên bản thư viện \\
-Ngữ nghĩa & \code{co\_return} thiếu \code{return\_void}; giải phóng hai lần & Crash, segfault, chạy sai & Vòng đời coroutine, quyền sở hữu \\
-Đồng bộ / truyền thông & Lệch buffer \code{MPI\_Gather}; gom dữ liệu sai & Crash khi nhiều tiến trình & Ngữ nghĩa MPI, kích thước buffer \\
-Định dạng dữ liệu & Tính màu P5 nhưng ghi P4 & Quan sát ảnh & Đặc tả Netpbm \\
-Đo đạc & Kết thúc timer trước \code{MPI\_Gather} & So sánh đường cong bất thường & Phương pháp đo hiệu năng \\
+Cú pháp & \code{std::distance} sai kiểu; biến chưa khai báo & Trình biên dịch báo ngay dòng lỗi & C++ cơ bản & Thấp \\
+Định dạng dữ liệu & Tính mức xám P5 nhưng ghi header P4 & Quan sát ảnh đầu ra, kiểm kích thước tệp & Đặc tả Netpbm (P4/P5) & Trung bình \\
+Đo đạc hiệu năng & Kết thúc timer trước \code{MPI\_Gather} & Đọc mã đo, so sánh đường cong mở rộng & Phương pháp đo HPC & Trung bình \\
+API / hệ sinh thái & \code{execution\_policy\_tag} không tồn tại; đặt \code{OPENMP\_NUM\_THREADS} cho TBB & Biên dịch hoặc quét số luồng \code{-t} & Backend trình biên dịch, phiên bản thư viện & Trung bình -- Cao \\
+Ngữ nghĩa \& vòng đời & \code{co\_return} thiếu \code{return\_void}; treo \code{done()}; giải phóng hai lần & Chạy thật (treo, segfault), sanitizer & Vòng đời coroutine, quyền sở hữu frame & Cao \\
+Đồng bộ / truyền thông & Lệch buffer \code{MPI\_Gather}; gom dữ liệu sai khi tăng tiến trình & Chạy đa tiến trình, kiểm biên phân vùng & Ngữ nghĩa MPI, kích thước vùng đệm & Rất cao \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Có thể xếp mức độ khó như sau. Lỗi cú pháp là dễ nhất: trình biên dịch chỉ đúng
-dòng, người sửa chỉ cần biết C++ cơ bản. Lỗi API/thư viện khó hơn: chương trình
-vẫn biên dịch, chỉ sai hành vi, nên phải biết backend nào đang chạy. Lỗi ngữ nghĩa
-coroutine khó hơn nữa: phải hiểu \code{final\_suspend}, \code{promise\_type} và
-quyền sở hữu frame. Lỗi truyền thông MPI khó nhất vì triệu chứng xuất hiện xa
-nguyên nhân và phụ thuộc số tiến trình. Lỗi định dạng và lỗi đo đạc nằm ở giữa:
-dễ phát hiện nếu có kiểm tra trực quan và so sánh đường cong, nhưng dễ bị bỏ qua
-nếu chỉ tin vào “chương trình chạy không crash”.
+Từ Bảng~\ref{tab:taxonomy}, có thể xếp mức độ khó phát hiện và khắc phục của các
+nhóm lỗi theo \textbf{năm nấc tăng dần}:
+
+\begin{enumerate}[leftmargin=1.4cm,itemsep=3pt]
+  \item \textbf{Mức 1 --- Thấp (Lỗi cú pháp):} dễ xử lý nhất vì trình biên dịch
+        chặn ngay từ bước \emph{Build} và chỉ đích danh dòng lỗi; người lập trình
+        chỉ cần nắm vững cú pháp C++ cơ bản để sửa trong vài giây.
+  \item \textbf{Mức 2 --- Trung bình (Lỗi định dạng dữ liệu \& đo đạc hiệu năng):}
+        không làm chương trình crash nên rất dễ lọt qua nếu chỉ kiểm tra mã thoát
+        (\code{exit 0}), nhưng lại lộ rõ ngay khi áp dụng đúng quy trình kiểm định
+        (mở ảnh trực quan phát hiện ảnh đen P4/P5; đối chiếu mốc timer và đường
+        cong mở rộng phát hiện thiếu thời gian truyền thông).
+  \item \textbf{Mức 3 --- Trung bình đến Cao (Lỗi API \& hệ sinh thái thư viện):}
+        chương trình thường biên dịch sạch và chạy trơn tru nhưng sai hành vi ngầm
+        (như đặt \code{OPENMP\_NUM\_THREADS} cho \code{std::execution::par} của GCC).
+        Người sửa phải đo khả năng mở rộng theo \code{-t} và hiểu rõ backend thực
+        sự đang chạy bên dưới là Intel~TBB chứ không phải OpenMP.
+  \item \textbf{Mức 4 --- Cao (Lỗi ngữ nghĩa \& vòng đời C++20 coroutine):} khó
+        chẩn đoán vì lỗi sinh ra từ hợp đồng trạng thái bên trong runtime (treo
+        vô hạn ở \code{done()} khi \code{final\_suspend} trả về
+        \code{suspend\_never}, hoặc \emph{double-free} segfault). Đòi hỏi hiểu sâu
+        \code{promise\_type}, cơ chế treo/tiếp tục và quyền sở hữu coroutine frame.
+  \item \textbf{Mức 5 --- Rất cao (Lỗi đồng bộ \& truyền thông MPI):} khó nhất vì
+        chương trình vẫn chạy đúng ở 1 tiến trình và chỉ sập khi chạy phân tán;
+        triệu chứng (\code{invalid pointer}, segfault) thường bộc phát ở vị trí xa
+        nguyên nhân gốc và phụ thuộc vào số tiến trình, đòi hỏi nắm chắc ngữ nghĩa
+        vùng đệm \code{sendcount}/\code{recvcount} của \code{MPI\_Gather}/\code{MPI\_Gatherv}.
+\end{enumerate}
 
 \subsection{Chất lượng và chi phí mã nguồn}
 
