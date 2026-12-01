@@ -92,7 +92,7 @@
 \newtcolorbox{bluebox}[2][]{
   colback=BlueSoft, colframe=BlueDark, colbacktitle=BlueDark, coltitle=white,
   boxrule=0.55pt, arc=2pt,
-  before skip=0pt, after skip=0pt,
+  before skip=0pt, after skip=0pt, valign=center,
   left=6pt, right=6pt, top=3.5pt, bottom=3.5pt,
   toptitle=2.2pt, bottomtitle=2.2pt, boxsep=0.5pt,
   fonttitle=\bfseries\footnotesize, title={#2},
@@ -102,7 +102,7 @@
 \newtcolorbox{hboxcard}[2][]{
   colback=white, colframe=BlueMid, colbacktitle=BlueMid, coltitle=white,
   boxrule=0.55pt, arc=2pt,
-  before skip=0pt, after skip=0pt,
+  before skip=0pt, after skip=0pt, valign=center,
   left=6pt, right=6pt, top=3.5pt, bottom=3.5pt,
   toptitle=2.2pt, bottomtitle=2.2pt, boxsep=0.5pt,
   fonttitle=\bfseries\footnotesize, title={#2},
@@ -283,26 +283,26 @@
 % SLIDE 3: BỐI CẢNH & VẤN ĐỀ NGHIÊN CỨU
 \begin{frame}{Bối cảnh \& Vấn đề nghiên cứu}
 \begin{columns}[T,totalwidth=\textwidth]
-  \begin{column}{0.485\textwidth}
-    \begin{bluebox}[height=5.76cm]{Bối cảnh: HPC hiện đại \& LLM sinh mã}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{4.5pt}
+  \begin{column}{0.505\textwidth}
+    \begin{bluebox}[height=5.92cm,left=7pt,right=7pt]{Bối cảnh: HPC hiện đại \& LLM sinh mã}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{6pt}
         \item \textbf{Hai trụ cột song song HPC:} \emph{bộ nhớ chia sẻ} (nhiều luồng chung RAM --- chi phí đồng bộ/tranh chấp) và \emph{bộ nhớ phân tán} (nhiều nút trao đổi thông điệp --- chi phí độ trễ/băng thông).
         \item \textbf{Đa dạng cơ chế, mở rộng không gian lỗi:} C++11/17/20, OpenMP và MPI cùng tồn tại; mã biên dịch sạch vẫn có thể sai kết quả hoặc không tận dụng đủ số lõi.
         \item \textbf{Thách thức với LLM:} các đánh giá trước chủ yếu xét mã tuần tự; mã HPC đòi hỏi đồng thời tính đúng, tương thích \emph{toolchain}, kiểm soát tài nguyên và mở rộng trên phần cứng thật.
       \end{itemize}
     \end{bluebox}
   \end{column}
-  \begin{column}{0.485\textwidth}
-    \begin{hboxcard}[height=3.62cm]{Vấn đề \& 3 khoảng trống nghiên cứu}
-      \begin{enumerate}\scriptsize\setlength{\itemsep}{3.5pt}
+  \begin{column}{0.47\textwidth}
+    \begin{hboxcard}[height=3.74cm,left=7pt,right=7pt]{Vấn đề \& 3 khoảng trống nghiên cứu}
+      \begin{enumerate}\scriptsize\setlength{\itemsep}{4pt}
         \item \textbf{Đánh giá đơn mô hình:} nghiên cứu trước thường chỉ xét riêng OpenMP, OpenACC hoặc MPI --- thiếu so sánh ngang hàng giữa các mức trừu tượng.
         \item \textbf{Chưa đo mở rộng thực tế:} phần lớn dừng ở tỉ lệ biên dịch hoặc vượt test, chưa đo \emph{scaling} trên cụm HPC thật.
         \item \textbf{Bỏ ngỏ hệ sinh thái công cụ:} hiếm khi kiểm chứng hiểu biết của LLM về trình biên dịch, backend thư viện và chuẩn C++.
       \end{enumerate}
     \end{hboxcard}
-    \vspace{0.22cm}
-    \begin{bluebox}[height=1.92cm]{Vì sao chọn Mandelbrot làm phép thử?}
-      \scriptsize Là \textbf{benchmark tối thiểu có kiểm soát} (\emph{song song hiển nhiên}, không cần bộ giải ngoài) $\implies$ cô lập thuần năng lực sinh mã song song, quản lý luồng và xuất kết quả của LLM.
+    \vspace{0.20cm}
+    \begin{bluebox}[height=1.98cm,left=7pt,right=7pt]{Vì sao chọn Mandelbrot làm phép thử?}
+      \footnotesize Là \textbf{benchmark tối thiểu có kiểm soát} (\emph{song song hiển nhiên}, không cần bộ giải ngoài) $\implies$ cô lập thuần năng lực sinh mã song song, quản lý luồng và xuất kết quả của LLM.
     \end{bluebox}
   \end{column}
 \end{columns}
@@ -317,7 +317,7 @@
     \end{bluebox}
     \vspace{0.20cm}
     \begin{hboxcard}[height=4.20cm,top=4pt,bottom=4pt]{Ba câu hỏi nghiên cứu (RQ1 -- RQ3)}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{5pt}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{6pt}
         \item \textbf{RQ1 (Biên dịch):} LLM sinh mã C++ song song đúng cú pháp và biên dịch được ở mức nào?
         \item \textbf{RQ2 (Lỗi thực thi \& ngữ nghĩa):} Những lỗi nào xuất hiện, mức độ khó sửa đến đâu và nguyên nhân gốc là gì?
         \item \textbf{RQ3 (Mở rộng \& so sánh):} Sau khi sửa tối thiểu, mã có mở rộng theo số lõi/nút và cạnh tranh được với mã con người viết không?
@@ -430,8 +430,9 @@
     \begin{bluebox}[height=3.65cm]{Ma trận 20 chương trình (Bảng 4)}
       \centering
       \scriptsize
-      \renewcommand{\arraystretch}{1.24}
-      \begin{tabular}{@{}lcccc@{}}
+      \setlength{\tabcolsep}{2pt}
+      \renewcommand{\arraystretch}{1.38}
+      \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
         \toprule
         \textbf{Biến thể} & \textbf{GPT-5} & \textbf{GPT-4} & \textbf{Claude} & \textbf{LLaMA} \\
         \midrule
@@ -441,7 +442,7 @@
         OpenMP                 & \ok{\checkmark} & \ok{\checkmark} & \ok{\checkmark} & \ok{\checkmark} \\
         MPI + OpenMP           & \ok{\checkmark} & \ok{\checkmark} & \ok{\checkmark} & \ok{\checkmark} \\
         \bottomrule
-      \end{tabular}
+      \end{tabular*}
     \end{bluebox}
     \vspace{0.22cm}
     \begin{hboxcard}[height=1.72cm]{Nguyên tắc sinh mã}
@@ -450,7 +451,7 @@
   \end{column}
   \begin{column}{0.485\textwidth}
     \begin{bluebox}[height=3.65cm]{Cụm HPC \texttt{rostam} --- ĐH LSU (Bảng 5)}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{2.5pt}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{4.5pt}
         \item \textbf{Phần cứng:} phân vùng \code{medusa}, 16 nút; mỗi nút 1 CPU Intel Xeon Gold 6148 (\textbf{20 lõi}, 2.40\,GHz), 92\,GB RAM.
         \item \textbf{Toolchain:} GCC 11.5.0, Intel TBB 2022.2, OpenMPI 5.0.7.
         \item \textbf{Đo 1 nút:} quét \code{1 $\to$ 20} lõi (4 biến thể chia sẻ).
@@ -535,8 +536,8 @@
 \begin{frame}[fragile]{Minh họa Demo tương tác trực tiếp (\texttt{Demo/interactive.py})}
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.57\textwidth}
-    \begin{bluebox}[height=5.65cm,top=4pt,bottom=4pt]{Trình tự 4 thao tác demo tương tác tại lớp}
-      \begin{enumerate}\scriptsize\setlength{\itemsep}{5pt}
+    \begin{bluebox}[height=5.65cm,top=5pt,bottom=5pt,left=7pt,right=7pt]{Trình tự 4 thao tác demo tương tác tại lớp}
+      \begin{enumerate}\footnotesize\setlength{\itemsep}{6pt}
         \item \textbf{Menu 1 --- Tuần tự vs OpenMP:} ảnh $800\times 600$, 300 vòng, 8 luồng; chạy lặp 3 lần lấy trung bình (loại I/O) $\to$ thấy tăng tốc rõ rệt.
         \item \textbf{Menu 5 --- Mở ảnh kết quả:} đổi \code{.pgm $\to$ .png}, xác minh bản tuần tự và OpenMP cho ảnh Mandelbrot giống hệt nhau.
         \item \textbf{Menu 3 --- So sánh \code{static} / \code{dynamic} / \code{guided}:} minh họa mất cân bằng tải tự nhiên ($400\times 300$, 1000 vòng) $\to$ \code{dynamic} thắng \code{static}.
@@ -593,17 +594,17 @@ Tính đúng (\emph{Ảnh})   & \ok{100\% (5/5)} & \ok{100\% (5/5)} & \ok{100\% 
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.32\textwidth}
     \begin{bluebox}[height=2.15cm]{1. Cú pháp không phải rào cản}
-      \scriptsize 3/4 mô hình biên dịch \textbf{100\%} sạch lỗi cú pháp; phần lớn sự cố chỉ lộ ra khi chạy thật và kiểm tra ảnh.
+      \footnotesize 3/4 mô hình biên dịch \textbf{100\%} sạch lỗi cú pháp; sự cố chỉ lộ ra khi chạy thật và mở ảnh.
     \end{bluebox}
   \end{column}
   \begin{column}{0.32\textwidth}
     \begin{bluebox}[height=2.15cm]{2. Thực thi là điểm rơi lớn}
-      \scriptsize ChatGPT-4 rơi từ \textbf{100\% $\to$ 20\%} (duy nhất MPI chạy không lỗi); LLaMA đạt \textbf{0\%} ở các bảng tổng hợp.
+      \footnotesize ChatGPT-4 rơi từ \textbf{100\% $\to$ 20\%} (chỉ MPI không lỗi); LLaMA đạt \textbf{0\%} ở các bảng tổng hợp.
     \end{bluebox}
   \end{column}
   \begin{column}{0.32\textwidth}
     \begin{bluebox}[height=2.15cm]{3. Bước nhảy của ChatGPT-5}
-      \scriptsize Duy nhất đạt \textbf{100\% cả 3 cổng}, khắc phục được cả lỗi CLI lẫn lỗi backend TBB của ChatGPT-4.
+      \footnotesize Duy nhất đạt \textbf{100\% cả 3 cổng}, khắc phục cả lỗi CLI lẫn backend TBB của ChatGPT-4.
     \end{bluebox}
   \end{column}
 \end{columns}
@@ -654,7 +655,7 @@ while (!tasks[i].done()) // treo mai mai!
     \begin{bluebox}[height=5.50cm,top=4pt,bottom=4pt]{Phân tầng 6 nhóm lỗi cốt lõi (Bảng 8)}
       \scriptsize
       \setlength{\tabcolsep}{3.5pt}
-      \renewcommand{\arraystretch}{1.32}
+      \renewcommand{\arraystretch}{1.44}
       \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{BlueDark}}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.15cm}@{}}
         \toprule
         \textbf{Nhóm lỗi} & \textbf{Biểu hiện điển hình} & \textbf{Cách phát hiện} \\
@@ -671,18 +672,18 @@ while (!tasks[i].done()) // treo mai mai!
   \end{column}
   \begin{column}{0.41\textwidth}
     \begin{bluebox}[height=2.65cm]{Lớp 1: Cú pháp \& Khung thuật toán}
-      \scriptsize
-      \begin{itemize}\setlength{\itemsep}{2.5pt}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
         \item Vòng lặp thoát Mandelbrot, khung \code{\#pragma omp}, cấu trúc \code{MPI\_Init/Finalize}.
         \item \ok{LLM làm rất tốt} nhờ tần suất xuất hiện dày đặc trong dữ liệu huấn luyện.
       \end{itemize}
     \end{bluebox}
     \vspace{0.20cm}
     \begin{hboxcard}[height=2.65cm]{Lớp 2: Ngữ cảnh thực thi \& Vòng đời}
-      \scriptsize
-      \begin{itemize}\setlength{\itemsep}{2.5pt}
-        \item Backend của GCC (\code{libstdc++} $\to$ TBB), hợp đồng trạng thái coroutine, kích thước đệm \code{MPI\_Gatherv}, mốc timer.
-        \item \bad{Điểm yếu cốt lõi của LLM} --- đây là nơi lỗi ``âm thầm'' xuất hiện dù biên dịch 100\%.
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{3.5pt}
+        \item Backend GCC (\code{libstdc++} $\to$ TBB), trạng thái coroutine, đệm \code{MPI\_Gatherv}, mốc timer.
+        \item \bad{Điểm yếu cốt lõi của LLM} --- lỗi ``âm thầm'' dù biên dịch 100\%.
       \end{itemize}
     \end{hboxcard}
   \end{column}
@@ -698,20 +699,21 @@ while (!tasks[i].done()) // treo mai mai!
     {\tiny\color{Muted}Hình 3: LOC 4 biến thể chia sẻ (LLaMA coroutine phải thêm 37--39 dòng).}
   \end{column}
   \begin{column}{0.39\textwidth}
-    \begin{bluebox}{MPI LOC (Bảng 9)}
+    \begin{bluebox}[height=5.55cm,left=7pt,right=7pt]{MPI LOC (Bảng 9)}
       \centering
       \footnotesize
-      \renewcommand{\arraystretch}{1.28}
-      \begin{tabular}{@{}cccc@{}}
+      \setlength{\tabcolsep}{2pt}
+      \renewcommand{\arraystretch}{1.38}
+      \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cccc@{}}
         \toprule
         \textbf{GPT-5} & \textbf{GPT-4} & \textbf{Claude} & \textbf{LLaMA} \\
         \midrule
         143 & 91 & 116 & 71 $\to$ \warn{82} \\
         \bottomrule
-      \end{tabular}
-      \vspace{0.22cm}
+      \end{tabular*}
+      \vspace{0.26cm}
       \raggedright
-      \begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{4.5pt}
         \item LLaMA ngắn nhất nhưng phải \textbf{vá thêm 37--39 dòng} ở coroutine và 11 dòng ở MPI.
         \item GPT-5 dài nhất (143) nhưng \ok{sạch nhất}.
         \item Claude viết dài ở bộ nhớ chia sẻ nhưng vẫn treo coroutine.
@@ -762,9 +764,9 @@ while (!tasks[i].done()) // treo mai mai!
     \end{bluebox}
   \end{column}
   \begin{column}{0.52\textwidth}
-    \begin{bluebox}[height=4.74cm,top=5pt,bottom=5pt]{Bảng 10: So sánh mã sách \emph{Parallel C++} (\texttt{Human [5]})}
-      \scriptsize
-      \renewcommand{\arraystretch}{1.38}
+    \begin{bluebox}[height=4.74cm,top=5pt,bottom=5pt,left=7pt,right=7pt]{Bảng 10: So sánh mã sách \emph{Parallel C++} (\texttt{Human [5]})}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.56}
       \begin{tabularx}{\textwidth}{@{}>{\bfseries\color{BlueDark}}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}l@{}}
         \toprule
         \textbf{Biến thể} & \textbf{Kết quả} & \textbf{Nhận xét} \\
@@ -854,8 +856,8 @@ while (!tasks[i].done()) // treo mai mai!
 \begin{frame}{Kết luận, 5 khuyến nghị thực hành \& Hướng phát triển}
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.52\textwidth}
-    \begin{bluebox}[height=5.90cm]{5 khuyến nghị thực dụng khi dùng LLM cho HPC}
-      \begin{enumerate}\scriptsize\setlength{\itemsep}{4pt}
+    \begin{bluebox}[height=5.90cm,left=7pt,right=7pt]{5 khuyến nghị thực dụng khi dùng LLM cho HPC}
+      \begin{enumerate}\footnotesize\setlength{\itemsep}{5.5pt}
         \item \textbf{Coi mã LLM là bản nháp:} luôn bật \code{-Wall -Wextra}, test dữ liệu nhỏ và kiểm tra đầu ra.
         \item \textbf{Đo mở rộng thay vì tin vào cờ \code{-t}:} xác minh backend thực tế (TBB vs OpenMP) bằng phép đo.
         \item \textbf{Soát kỹ Coroutine \& MPI:} kiểm tra \code{final\_suspend}, quyền sở hữu frame, \code{MPI\_Gatherv} và mốc timer đặt sau gather.
