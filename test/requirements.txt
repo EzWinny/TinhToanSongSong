@@ -1,0 +1,5 @@
+# Python packages for benchmark_suite.py
+# (everything else -- csv, html, base64, webbrowser, subprocess, pathlib -- is stdlib)
+matplotlib>=3.6
+numpy>=1.23
+pillow>=9.0

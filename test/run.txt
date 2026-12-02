@@ -1,0 +1,5 @@
+g++ -O3 -Wall -Wextra -std=c++11 src/async.cpp -o bin/async.exe
+g++ -O3 -Wall -Wextra -std=c++17 src/par_algo.cpp -ltbb12 -o bin/par_algo.exe
+g++ -O3 -Wall -Wextra -std=c++20 src/coro.cpp -o bin/coro.exe
+g++ -O3 -Wall -Wextra -std=c++17 -fopenmp src/omp.cpp -o bin/omp.exe
+g++ -O3 -Wall -Wextra -std=c++17 -fopenmp src/mpi.cpp -lmsmpi -o bin/mpi.exe
