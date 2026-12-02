@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """HPC Mandelbrot benchmark suite: compile, time, verify images, chart, report.
 
-Run from anywhere:  python benchmark_suite_3.py
+Run from anywhere:  python benchmark_suite.py
 Layout (relative to this file): src/*.cpp -> bin/*.exe -> out/*
 """
 from __future__ import annotations
@@ -117,9 +117,60 @@ def count_loc(path: Path) -> dict:
     return {"total": len(lines), "code": len(code)}
 
 
+def _find_gpp() -> str:
+    """Prefer 64-bit MinGW-W64 (WinLibs / MSYS2 UCRT64) over legacy C:\\MinGW\\bin."""
+    candidates = []
+    winget_root = Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+    if winget_root.exists():
+        for p in sorted(winget_root.glob("BrechtSanders.WinLibs*"), reverse=True):
+            candidates.append(p / "mingw64" / "bin" / "g++.exe")
+    candidates.extend([
+        Path(r"C:\msys64\ucrt64\bin\g++.exe"),
+        Path(r"C:\msys64\mingw64\bin\g++.exe"),
+        Path(r"C:\mingw64\bin\g++.exe"),
+    ])
+    for c in candidates:
+        if c.exists():
+            return str(c)
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if not entry or entry.lower().rstrip("\\") == r"c:\mingw\bin":
+            continue
+        p = Path(entry) / "g++.exe"
+        if p.exists():
+            return str(p)
+    return shutil.which("g++") or "g++"
+
+
+GPP = _find_gpp()
+MSYS_UCRT = Path(r"C:\msys64\ucrt64")
+
+
+def _runtime_env(extra: dict | None = None) -> dict:
+    """Return environment with 64-bit compiler and MSYS2 UCRT64 DLL dirs first in PATH."""
+    env = os.environ.copy()
+    prepend = []
+    gpp_path = Path(GPP)
+    if gpp_path.is_file():
+        prepend.append(str(gpp_path.parent))
+    if (MSYS_UCRT / "bin").is_dir():
+        prepend.append(str(MSYS_UCRT / "bin"))
+    mpi_bin = Path(r"C:\Program Files\Microsoft MPI\Bin")
+    if mpi_bin.is_dir():
+        prepend.append(str(mpi_bin))
+    if prepend:
+        env["PATH"] = os.pathsep.join(prepend) + os.pathsep + env.get("PATH", "")
+    if extra:
+        env.update(extra)
+    return env
+
+
 def stage1():
     for d in (BIN, OUT, PREVIEWS):
         d.mkdir(parents=True, exist_ok=True)
+    inc_flags = [f"-I{MSYS_UCRT / 'include'}"] if (MSYS_UCRT / "include").is_dir() else []
+    lib_flags = [f"-L{MSYS_UCRT / 'lib'}"] if (MSYS_UCRT / "lib").is_dir() else []
+    env = _runtime_env()
+    print(f"  compiler: {GPP}")
     result = {}
     for name, (cflags, ldflags) in COMPILE.items():
         src = SRC / f"{name}.cpp"
@@ -129,9 +180,9 @@ def stage1():
             entry["log"] = f"missing source: {src}"
             print(f"  {name:9s} LOC={loc['total']:4d}  FAIL (missing source)")
         else:
-            cmd = ["g++", "-O3", "-Wall", "-Wextra", *cflags, str(src),
-                   *ldflags, "-o", str(BIN / f"{name}.exe")]
-            p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace")
+            cmd = [GPP, "-O3", "-Wall", "-Wextra", *cflags, *inc_flags, str(src),
+                   *lib_flags, *ldflags, "-o", str(BIN / f"{name}.exe")]
+            p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, errors="replace")
             log = (p.stdout + p.stderr).strip()
             entry["log"] = log
             entry["status"] = "PASS" if p.returncode == 0 else "FAIL"
@@ -292,8 +343,7 @@ def stage2_shared(compiled):
             continue
         for t in threads:
             times = []
-            env = os.environ.copy()
-            env["OMP_NUM_THREADS"] = str(t)  # matches the -t flag for OpenMP variants
+            env = _runtime_env({"OMP_NUM_THREADS": str(t)})  # matches the -t flag for OpenMP variants
             for trial in range(1, TRIALS + 1):
                 expected = OUT / f"{name}_t{t}.pgm"
                 before = image_snapshot()
@@ -341,8 +391,7 @@ def stage2_mpi(compiled, max_threads):
               + (" (--oversubscribe added)" if extra else " (MS-MPI needs no flag)"))
     # Pin each MPI rank to a single OpenMP thread: p=1 must be exactly
     # 1 rank x 1 thread, not one rank fanning out over every hardware thread.
-    env = os.environ.copy()
-    env["OMP_NUM_THREADS"] = "1"
+    env = _runtime_env({"OMP_NUM_THREADS": "1"})
     for p in ranks:
         expected = OUT / f"mpi_p{p}.pgm"
         for trial in range(1, TRIALS + 1):
@@ -700,7 +749,9 @@ def variant_rows(groups, compiled, threads, machines):
         status = []
         if e["status"] != "PASS":
             status.append("COMPILE FAIL")
-        if not good:
+        elif not axes:
+            status.append("SKIPPED (no mpiexec)" if name == "mpi" else "SKIPPED")
+        elif not good:
             status.append("HANG/TIMEOUT")
         if any(r["status"] == "HANG/TIMEOUT"
                for g in groups.values() if g["variant"] == name

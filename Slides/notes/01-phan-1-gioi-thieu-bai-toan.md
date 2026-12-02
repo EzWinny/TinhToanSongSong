@@ -33,7 +33,7 @@ Mở màn gọn gàng (giới thiệu nhóm & bố cục 4 phần tại Slide 1�
   - Nếu $|z_k| > 2$ thì điểm đó **thoát** (nằm ngoài tập); nếu sau $I_{\max} = 1000$ vòng vẫn không thoát thì nằm **trong tập** (vùng đen đặc ở giữa).
 - **3 điểm "ăn tiền" cần nhấn khi chỉ vào hình:**
   1. **Song song hiển nhiên (*embarrassingly parallel*):** các điểm ảnh hoàn toàn độc lập nhau, không có phụ thuộc dữ liệu giữa pixel này với pixel khác → nếu LLM còn gặp lỗi ở bài toán "dễ chia" như thế này thì với bài toán HPC thật (stencil, FFT) sẽ càng khó hơn.
-  2. **Mất cân bằng tải tự nhiên (cực kỳ quan trọng — móc nối sang Demo & Phần 4):** điểm nền trắng bên ngoài thoát chỉ sau 1–3 vòng lặp, còn điểm đen trong ruột tập Mandelbrot phải chạy đủ `1000` vòng lặp. Chia tĩnh theo hàng (`static`) sẽ làm các luồng/nút ôm vùng giữa chậm gấp nhiều lần các luồng ở rìa! *(Xem thêm giải thích nhanh tại [`06-giai-thich-lap-lich-openmp.md`](06-giai-thich-lap-lich-openmp.md).)*
+  2. **Tải phân bố không đều theo không gian (cực kỳ quan trọng — móc nối sang Demo & Phần 4):** số vòng lặp phụ thuộc mạnh vào vị trí điểm phức $c$ — các điểm ở xa tập thoát rất sớm, vùng sát biên fractal có số vòng lặp tăng vọt, còn các điểm thuộc ruột tập phải chạy đủ `1000` vòng lặp. Chia khối tĩnh theo hàng (`static`) sẽ làm các luồng/nút ôm vùng giữa chậm gấp nhiều lần các luồng ở rìa! *(Xem thêm giải thích nhanh tại [`06-giai-thich-lap-lich-openmp.md`](06-giai-thich-lap-lich-openmp.md).)*
   3. **Chi tiết thú vị trên chính 2 ảnh của Hình 1:** cả hai ảnh đều do **ChatGPT-5** sinh (ảnh trái là coroutine, ảnh phải là MPI+OpenMP, cùng $1920\times 1080$, $I_{\max}=1000$, tâm $(-0{,}75; 0)$, tỉ lệ $3{,}0$), nhưng lại cho **hai bảng màu khác nhau** vì prompt gốc không cố định hàm tô màu.
 
 ---
