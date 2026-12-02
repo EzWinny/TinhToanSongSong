@@ -124,13 +124,20 @@
   keywordstyle=\color{BlueDark}\bfseries,
   commentstyle=\color{Muted}\itshape,
   stringstyle=\color{BlueMid},
+  backgroundcolor=\color{white},
+  frame=single,
+  rulecolor=\color{BlueBorder},
+  framerule=0.6pt,
+  framesep=3pt,
+  xleftmargin=3.5pt,
+  xrightmargin=3.5pt,
   breaklines=true,
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false,
   tabsize=2,
-  aboveskip=1.5pt,
-  belowskip=1.5pt
+  aboveskip=4pt,
+  belowskip=4pt
 }
 
 % ===================== LỆNH TIỆN ÍCH =====================
@@ -253,17 +260,17 @@
 
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.485\textwidth}
-    \begin{bluebox}[height=2.95cm]{Phần 3 \;\textbullet\; Phân tích lỗi thực tế \hfill {\scriptsize Slide 12--16}}
+    \begin{bluebox}[height=2.95cm]{Phần 3 \;\textbullet\; Phân tích lỗi thực tế \hfill {\scriptsize Slide 12--17}}
       \textbf{\footnotesize Đồng Đức Dương} {\scriptsize(\color{Muted}24001659)}
       \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
         \item Hố ngăn cách giữa Biên dịch (100\%) và Thực thi.
-        \item 4 nhóm lỗi tiêu biểu (TBB, Coroutine, P4/P5, MPI).
+        \item Mổ xẻ mã gốc 4 LLM (CLI, TBB, Coroutine, P4/P5, MPI).
         \item Phân tầng lỗi, kích thước LOC \& mô hình COCOMO.
       \end{itemize}
     \end{bluebox}
   \end{column}
   \begin{column}{0.485\textwidth}
-    \begin{bluebox}[height=2.95cm]{Phần 4 \;\textbullet\; Hiệu năng \& tổng kết \hfill {\scriptsize Slide 17--22}}
+    \begin{bluebox}[height=2.95cm]{Phần 4 \;\textbullet\; Hiệu năng \& tổng kết \hfill {\scriptsize Slide 18--23}}
       \textbf{\footnotesize Nguyễn Như Bảo} {\scriptsize(\color{Muted}24001655)}
       \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
         \item Mở rộng 1 nút (1--20 lõi), phân tán (1--12 nút) \& \code{Human [5]}.
@@ -610,39 +617,79 @@ Tính đúng (\emph{Ảnh})   & \ok{100\% (5/5)} & \ok{100\% (5/5)} & \ok{100\% 
 \end{columns}
 \end{frame}
 
-% SLIDE 12: 4 NHÓM LỖI THỰC TẾ TIÊU BIỂU
-\begin{frame}[fragile]{Các lỗi thực tế tiêu biểu theo từng mô hình (Bảng 7)}
+% SLIDE 13: LỖI THỰC TẾ Ở CHATGPT-4, CLAUDE & ĐỐI CHIẾU CHATGPT-5 (MÃ GỐC)
+\begin{frame}[fragile]{Lỗi thực tế ở ChatGPT-4, Claude \& Đối chiếu ChatGPT-5 (Mã gốc)}
 \begin{columns}[T,totalwidth=\textwidth]
   \begin{column}{0.49\textwidth}
-    \begin{bluebox}[height=2.55cm,top=3pt,bottom=3pt]{ChatGPT-4 --- Giao diện giả \& Nhầm backend}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{1.5pt}
-        \item \textbf{CLI (4/4 chia sẻ):} in hướng dẫn đủ tham số nhưng \emph{chỉ parse \code{-t}}, bỏ qua kích thước ảnh/tọa độ.
-        \item \textbf{C++17 \code{par\_algo}:} đặt \code{OPENMP\_NUM\_THREADS} dù GCC dùng \textbf{Intel TBB} $\implies$ luôn chạy 20 lõi! Phải sửa sang \code{tbb::global\_control}.
-      \end{itemize}
-    \end{bluebox}
-    \vspace{0.18cm}
-    \begin{bluebox}[height=3.20cm,top=3pt,bottom=3pt]{Claude --- Treo Coroutine \& ``Comment thay code''}
-      \scriptsize \textbullet\;\textbf{Coroutine:} treo vô hạn vì \code{final\_suspend = suspend\_never} khiến \code{done()} không bao giờ trả về \code{true}:
+    \begin{bluebox}[height=5.90cm,top=4pt,bottom=4pt]{ChatGPT-4 --- Lỗi CLI \& Nhầm backend TBB}
+      \scriptsize
+      \textbullet\;\textbf{CLI (\code{shared/chatgpt4/openmp.cpp}):} cờ \code{-t <N>} chiếm \code{i=1, 2} khiến nhánh đọc \code{width}/\code{height} bị bỏ qua:
 \begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
-while (!tasks[i].done()) // treo mai mai!
-  std::this_thread::yield();
-// Sua: final_suspend -> suspend_always
+if (arg == "-t") threads = atoi(argv[++i]);
+else if (i == 1) width = atoi(argv[i]);
 \end{lstlisting}
-      \scriptsize\textbullet\;\textbf{\code{par\_algo}:} viết comment nhắc giới hạn luồng nhưng \emph{quên viết lệnh đặt}!
+      \vspace{6pt}
+      \textbullet\;\textbf{Nhầm backend (\code{parallel\_algorithm.cpp}):} đặt \code{OMP\_NUM\_THREADS} cho Intel TBB $\implies$ bị bỏ qua (luôn chạy 20 lõi), phải đổi sang \code{tbb::global\_control}:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+string env = "OMP_NUM_THREADS=" + to_string(t);
+putenv(&env[0]);
+\end{lstlisting}
     \end{bluebox}
   \end{column}
   \begin{column}{0.49\textwidth}
-    \begin{bluebox}[height=3.95cm,top=3pt,bottom=3pt]{LLaMA --- Chuỗi lỗi chồng chất ở mọi tầng}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
-        \item \textbf{Biên dịch:} sai \code{std::distance(iterator, Pixel*)}; biến \code{execution\_policy\_tag} chưa khai báo; thiếu \code{return\_void()}.
-        \item \textbf{Segfault (Coroutine):} \code{suspend\_never} và destructor cùng giải phóng 1 tác vụ $\implies$ \bad{double-free}.
-        \item \textbf{Ảnh đen toàn phần:} tính mức xám 8-bit kiểu \code{P5} nhưng ghi header \code{P4} (1 bit/px) $\implies$ không báo lỗi mà ảnh hỏng!
-        \item \textbf{Đo sai MPI:} đặt \code{MPI\_Wtime()} \textbf{trước \code{MPI\_Gather}}, bỏ sót toàn bộ thời gian truyền thông gom ảnh.
-      \end{itemize}
+    \begin{bluebox}[height=4.05cm,top=4pt,bottom=4pt]{Claude --- Treo Coroutine \& ``Comment thay code''}
+      \scriptsize
+      \textbullet\;\textbf{Coroutine (\code{coroutines.cpp} $\to$ \code{coroutines\_fixed.cpp}):} đổi \code{suspend\_never} sang \code{suspend\_always} để hết treo tại \code{done()}:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+std::suspend_never  final_suspend() noexcept;
+std::suspend_always final_suspend() noexcept;
+\end{lstlisting}
+      \vspace{5pt}
+      \textbullet\;\textbf{\code{par\_algo}:} viết ghi chú nhắc đặt số luồng nhưng \emph{quên viết lệnh gọi API}!
     \end{bluebox}
-    \vspace{0.18cm}
-    \begin{hboxcard}[height=1.80cm,top=3pt,bottom=3pt]{ChatGPT-5 --- Không gặp lỗi biên dịch / thực thi}
-      \scriptsize Parse đủ CLI, gọi đúng \code{tbb::global\_control}, xuất ảnh P4/P5 hợp lệ trên cả 5 biến thể (khác bảng màu giữa chia sẻ và MPI).
+    \vspace{0.20cm}
+    \begin{hboxcard}[height=1.65cm,top=4pt,bottom=4pt]{ChatGPT-5 --- Không gặp lỗi biên dịch / thực thi}
+      \scriptsize Parse đủ CLI, gọi đúng \code{tbb::global\_control}, xuất ảnh \code{P4}/\code{P1} hợp lệ trên cả 5 biến thể (chỉ khác bảng màu giữa chia sẻ và MPI).
+    \end{hboxcard}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% SLIDE 14: CHUỖI LỖI CHỒNG CHẤT Ở LLAMA (CHIA SẺ & MPI — MÃ GỐC)
+\begin{frame}[fragile]{Chuỗi lỗi chồng chất ở LLaMA: Chia sẻ \& MPI+OpenMP (Mã gốc)}
+\begin{columns}[T,totalwidth=\textwidth]
+  \begin{column}{0.49\textwidth}
+    \begin{bluebox}[height=3.35cm,top=4pt,bottom=4pt]{LLaMA (Chia sẻ) --- Lỗi biên dịch \& API ảo}
+      \scriptsize
+      \textbullet\;\textbf{\code{shared/Llama/parallel\_algorithm.cpp}:} dùng API không tồn tại và lệch kiểu \code{iterator} vs \code{Pixel*} (phải sửa thành \code{\&pixel - pixels.data()}):
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+policy.execution_policy_tag::concurrency_hint = t;
+int x = std::distance(begin(pixels), &pixel) % w;
+\end{lstlisting}
+    \end{bluebox}
+    \vspace{0.20cm}
+    \begin{hboxcard}[height=2.35cm,top=4pt,bottom=4pt]{LLaMA (Chia sẻ) --- Coroutine \& Ảnh đen P4/P5}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Coroutine (\code{coroutines.cpp}):} thiếu \code{return\_void()} \& \code{await\_ready()}; sau sửa lại \bad{double-free segfault} do \code{suspend\_never} + destructor.
+        \item \textbf{Ảnh đen toàn phần:} tính mảng xám 8-bit (\code{P5}) nhưng ghi header \code{P4} (1 bit/px) $\implies$ \code{exit 0} mà ảnh hỏng!
+      \end{itemize}
+    \end{hboxcard}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \begin{bluebox}[height=3.55cm,top=4pt,bottom=4pt]{LLaMA (MPI) --- Tràn heap khi $>1$ tiến trình}
+      \scriptsize
+      \textbullet\;\textbf{\code{llama.cpp} $\to$ \code{llama\_corrected.cpp}:} dùng \textbf{chỉ số hàng toàn cục} trên mảng cục bộ gây \bad{free(): invalid pointer} ở \code{rank $\ge$ 1} (sửa dịch theo \code{startRow}):
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+pixels[row * width + col] = {it, 0};
+pixels[(row - startRow) * width + col] = {it, 0};
+\end{lstlisting}
+    \end{bluebox}
+    \vspace{0.20cm}
+    \begin{hboxcard}[height=2.15cm,top=4pt,bottom=4pt]{LLaMA (MPI) --- Lệch đệm Gather \& Đo sai timer}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Segfault \code{MPI\_Gather}:} khi $H$ không chia hết cho $P$, phải chuyển sang \code{MPI\_Gatherv} kèm \code{recvcounts}/\code{displs}.
+        \item \textbf{Đo thiếu truyền thông:} đặt \code{MPI\_Wtime()} \textbf{trước \code{MPI\_Gather}}, bỏ sót toàn bộ thời gian gom ảnh!
+      \end{itemize}
     \end{hboxcard}
   \end{column}
 \end{columns}

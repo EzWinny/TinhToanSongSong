@@ -1,0 +1,603 @@
+% !TEX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% ===================== FONTS & TYPOGRAPHY (XeLaTeX) =====================
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont[Scale=0.86]{Consolas}
+
+\usepackage{geometry}
+\geometry{
+  a4paper,
+  left=2.5cm,
+  right=2.5cm,
+  top=2.4cm,
+  bottom=2.4cm,
+  headheight=15pt
+}
+
+\usepackage{setspace}
+\setstretch{1.24}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+% ===================== PACKAGES =====================
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+\usepackage{url}
+\AtEndDocument{\label{LastPage}}
+
+% ===================== PRINT-FRIENDLY PALETTE =====================
+% Clean dark navy + soft gray tint: crisp in color and high-contrast in B&W print
+\definecolor{Navy}{RGB}{11,53,104}
+\definecolor{SoftTint}{RGB}{244,247,251}
+\definecolor{BorderGray}{RGB}{175,192,212}
+\definecolor{Muted}{RGB}{85,95,110}
+\definecolor{RowGray}{RGB}{242,244,247}
+
+% ===================== HEADINGS & CAPTIONS =====================
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{subsubsection}}
+
+\titleformat{\section}{\large\bfseries\color{Navy}}{\thesection.}{0.6em}{}[\vspace{2pt}\titlerule]
+\titlespacing*{\section}{0pt}{16pt}{7pt}
+
+\titleformat{\subsection}{\normalsize\bfseries\color{Navy}}{\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection)}{0.45em}{}
+\titlespacing*{\subsubsection}{0pt}{8pt}{2pt}
+
+\captionsetup{
+  font=small,
+  labelfont={bf,color=Navy},
+  margin=0.4cm
+}
+
+% ===================== HEADER & FOOTER =====================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{Muted}LLM-HPC++ (Diehl, Nader \& Gupta, arXiv:2512.17023v2)}
+\fancyhead[R]{\footnotesize\color{Muted}Print-Friendly Single-Column Edition}
+\fancyfoot[C]{\small\color{Muted}Page \thepage\ of \pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\small\color{Muted}Page \thepage\ of \pageref*{LastPage}}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+% ===================== PROMPT & CODE BOXES =====================
+\newtcolorbox{promptbox}[1]{
+  colback=SoftTint,
+  colframe=Navy,
+  leftrule=3pt,
+  rightrule=0.5pt,
+  toprule=0.5pt,
+  bottomrule=0.5pt,
+  arc=2pt,
+  left=9pt, right=9pt, top=6pt, bottom=6pt,
+  before skip=8pt, after skip=8pt,
+  fonttitle=\bfseries\small\color{Navy},
+  colbacktitle=SoftTint,
+  fontupper=\raggedright,
+  title={#1}
+}
+
+\lstset{
+  language=C++,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{Navy},
+  commentstyle=\itshape\color{Muted},
+  backgroundcolor=\color{SoftTint},
+  frame=single,
+  rulecolor=\color{BorderGray},
+  framerule=0.6pt,
+  framesep=5pt,
+  numbers=left,
+  numberstyle=\scriptsize\color{Muted},
+  numbersep=8pt,
+  xleftmargin=18pt,
+  xrightmargin=4pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\okmark}{\checkmark}
+\newcommand{\badmark}{$\times$}
+
+% ==========================================================================
+\begin{document}
+\thispagestyle{plain}
+
+% ===================== TITLE BLOCK =====================
+\begin{center}
+  {\footnotesize\color{Muted}arXiv:2512.17023v2 [cs.DC] \quad|\quad 13 Mar 2026 \quad|\quad Single-Column Print Edition}\\[8pt]
+  {\LARGE\bfseries\color{Navy} LLM-HPC++: Evaluating LLM-Generated Modern C++ and MPI+OpenMP Codes for Scalable Mandelbrot Set Computation}\\[12pt]
+\end{center}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{4.9cm}@{\hspace{0.4cm}}p{4.9cm}@{\hspace{0.4cm}}p{4.9cm}@{}}
+  \centering\textbf{Patrick Diehl}\newline
+  Los Alamos National Laboratory\newline
+  Computing and Artificial Intelligence\newline
+  Los Alamos, NM, USA\newline
+  \code{diehlpk@lanl.gov}
+  &
+  \centering\textbf{Noujoud Nader}\newline
+  Louisiana State University\newline
+  Center for Computation and Technology\newline
+  Baton Rouge, LA, USA\newline
+  \code{nnader@lsu.edu}
+  &
+  \centering\textbf{Deepti Gupta}\newline
+  Texas A\&M University-Central Texas\newline
+  Computer Information Systems\newline
+  Killeen, TX, USA\newline
+  \code{d.gupta@tamuct.edu}
+\end{tabular}
+\end{center}
+
+\vspace{6pt}
+
+\begin{tcolorbox}[
+  colback=SoftTint, colframe=BorderGray, boxrule=0.6pt, arc=2pt,
+  left=10pt, right=10pt, top=8pt, bottom=8pt
+]
+\textbf{\color{Navy}Abstract---}Parallel programming remains one of the most challenging aspects of High-Performance Computing (HPC), requiring deep knowledge of synchronization, communication, and memory models. While modern C++ standards and frameworks like OpenMP and MPI have simplified parallelism, mastering these paradigms is still complex. Recently, Large Language Models (LLMs) have shown promise in automating code generation, but their effectiveness in producing correct and efficient HPC code is not well understood. In this work, we systematically evaluate leading LLMs including ChatGPT~4 and~5, Claude, and LLaMA on the task of generating C++ implementations of the Mandelbrot set using shared-memory (asynchronous programming, parallel algorithms, coroutines, and OpenMP), and distributed-memory (MPI) paradigms. Each generated program is compiled and executed with GCC~11.5.0 to assess its correctness, robustness, and scalability. Results show that ChatGPT-4 and ChatGPT-5 achieve strong syntactic precision and scalable performance.
+
+\vspace{5pt}
+\textbf{\color{Navy}Index Terms---}LLM, HPC, Parallel Programming, Mandelbrot Set, Code Generation, OpenMP, MPI, Scalability.
+\end{tcolorbox}
+
+% ===================== SECTION I =====================
+\section{Introduction}
+
+High-Performance Computing (HPC) relies heavily on efficient parallel programming models to achieve scalability across shared and distributed memory systems~\cite{r1}. During the past decade, the evolution of modern C++ standards, from asynchronous programming in C++11~\cite{r2}, to parallel algorithms in C++17~\cite{r3}, and coroutines in C++20~\cite{r4}, has significantly improved the ability of developers to express parallelism natively within the language~\cite{r5}. Simultaneously, directive-based and message-passing models such as OpenMP and MPI continue to serve as foundational tools for exploiting multi-core and distributed architectures~\cite{r6}. Despite these advances, mastering parallel programming remains complex, requiring a deep understanding of synchronization, memory hierarchy, and communication overheads~\cite{r7}. In the current scenario, Large Language Models (LLMs) have been used to automate code generation and help developers perform high-performance computing tasks~\cite{r8}--\cite{r10}. Models such as ChatGPT~\cite{r11}, Claude~\cite{r12}, and LLaMA~\cite{r13} have demonstrated strong capabilities in synthesizing functional code from natural language instructions. However, the effectiveness of LLMs in generating correct, efficient, and portable parallel programs, particularly in C++, remains largely unexamined~\cite{r10}. Since parallel programming involves subtle coordination between threads, processes, and memory models, even minor code inaccuracies can lead to build failures, race conditions, or incorrect numerical results~\cite{r14}. Understanding how LLMs handle these challenges is essential for assessing their utility in HPC development pipelines.
+
+This study presents a systematic evaluation of multiple state-of-the-art LLMs for generating parallel and distributed C++ codes for computing the Mandelbrot set---a canonical benchmark in scientific visualization and computational workload balancing. The Mandelbrot set is deliberately chosen here as a controlled benchmark~\cite{r15}. Its embarrassingly parallel nature allows us to isolate and evaluate the LLMs' ability to correctly generate, compile, and debug parallel code across multiple paradigms---C++11/17/20, OpenMP, and MPI+OpenMP---without confounding the assessment with intricate synchronization or communication logic that would obscure the core focus of this study.
+
+Using a series of carefully designed prompts, we test the LLMs' ability to produce code implementing:
+\begin{enumerate}[label=\textbf{(\arabic*)},leftmargin=1.1cm,itemsep=2pt]
+  \item Shared-memory parallelism via C++11 asynchronous features, C++17 parallel algorithms, and C++20 coroutines.
+  \item Directive-based parallelism using OpenMP.
+  \item Distributed-memory parallelism combining MPI with OpenMP for hybrid execution.
+\end{enumerate}
+
+Notably, C++20 coroutines represent the most recent standardized mechanism for expressing cooperative concurrency in C++, and their adoption is actively being integrated into modern HPC frameworks such as Kokkos and HPX, making their evaluation in the context of LLM-generated code particularly timely and novel. Each generated program was compiled using GCC~11.5.0, and all build and runtime errors were systematically documented and corrected to evaluate the LLMs' debugging robustness and error patterns. The resulting Portable Bitmap (PBM) visual outputs were validated both visually and functionally to ensure correctness. This process allowed us to assess the reliability, syntactic precision, and semantic consistency of the LLM-generated C++ code across varying levels of parallel abstraction. The main contributions of the paper are as follows:
+\begin{itemize}[leftmargin=0.8cm,itemsep=3pt]
+  \item We design structured prompts targeting key paradigms of modern parallelism---C++11/17/20, OpenMP, and MPI+OpenMP---and use them consistently across multiple LLMs.
+  \item We provide a detailed analysis of compilation outcomes, runtime errors, and functional correctness of generated codes.
+  \item We evaluate LLM competence on C++20 coroutines---the newest standardized parallel abstraction in C++---which are increasingly adopted by cutting-edge HPC frameworks such as Kokkos and HPX.
+  \item We document and categorize build-time and runtime errors, offering insights into LLM limitations in HPC code synthesis and debugging.
+\end{itemize}
+
+Through this comprehensive evaluation, our work bridges the gap between AI-assisted code generation and high-performance C++ programming, providing a first-of-its-kind analysis of how current LLMs perform when tasked with generating complex, parallelizable scientific codes. The paper is structured as follows: Section~II shows the related work. Section~III introduces built-in functionality in the C++ standard for parallelism. The Mandelbrot set as the example problem to generate an artificial workload is presented in Section~IV. Section~V lists the used prompts. Section~VI presents the results while Section~VII analyzes the quality of the generated codes. Section~VIII presents the scaling results, and finally Section~IX concludes the paper and discusses future work.
+
+% ===================== SECTION II =====================
+\section{Related Work}
+
+Several studies have benchmarked LLMs for code generation tasks~\cite{r8},~\cite{r9},~\cite{r17}, yet their use in analyzing and optimizing HPC workloads remains limited. LLM4HPC~\cite{r18} was the first framework tailored for HPC, demonstrating promising results in code similarity analysis, parallelism detection, and OpenMP question answering. Building on this, LLM4VV~\cite{r19} fine-tuned GPT-4 and CodeLLaMA (based on LLaMA-2) to generate OpenACC directives effectively. HPC-GPT~\cite{r20}, developed from LLaMA-13B, has been applied to AI model management, dataset handling, and race detection. Tokompiler~\cite{r21}, a domain-specific LLM, outperformed GPT-3-based models for Fortran, C, and C++ code completion. HPC-Coder in both versions further explored code completion for OpenMP, MPI and CUDA constructs~\cite{r22},~\cite{r23}. Lei et al.~\cite{r24} released a dataset for fine-tuning models on OpenMP Fortran and C++ translation, achieving results surpassing GPT-4. Chen et al.~\cite{r25} provided a broad overview of LLM--HPC integration challenges beyond code generation. Additionally, Godoy et al.~\cite{r26} and Valero-Lara et al.~\cite{r27} evaluated LLaMA-2-based HPC kernel generation, while Godoy et al.~\cite{r28} applied GPT-3 for code generation and auto-parallelization in C++, Fortran, Python, and Julia. Most recently, Yin et al.~\cite{r29} introduced chatHPC, a chatbot supporting HPC question answering and script generation. Schneider et al.~\cite{r30} introduced the MPIrigen model approach for generating MPI code. Chen et al.~\cite{r31} introduced OMPGPT for generating OpenMP code.
+
+% ===================== SECTION III =====================
+\section{Parallelism Within the C++ Standard}
+
+With the C++ 11 standard, \code{std::thread} and \code{std::async} were added as well for parallelism. Lambda functions and smart pointers are utilities. The C++ 14 standard added generic lambda functions and a shared mutex. With the C++ 17 standard, the parallel algorithms were introduced. With the C++ 20 standard, coroutines were added~\cite{r16}. As utilities, the following were added: ranges, semaphores, latch, and barriers. Figure~\ref{fig:timeline} sketches the timeline. All of the built-in C++ features for parallelism will be investigated for LLM-based generated codes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_timeline.png}
+  \caption{Timeline for the features added to the C++ standard with respect to parallelism. Adapted from~\cite{r16}.}
+  \label{fig:timeline}
+\end{figure}
+
+\subsection{Asynchronous programming}
+With the C++ 11 standard, the header \code{\#include <future>}\footnote{\url{https://en.cppreference.com/w/cpp/thread/future.html}} was introduced for asynchronous programming. With \code{std::async}, a function or lambda function can be executed asynchronously on a dedicated core. Each function returns a promise \code{std::future<T>}, namely a future which contains the return type of \code{T} when the computation finishes. Once the result is ready, it can be obtained using the \code{.get()} function; if the result is not ready yet, the code blocks and waits until the result is ready. For a detailed implementation, we refer to~\cite[Chapter~9]{r5}.
+
+\subsection{Parallel algorithms}
+With the C++ 17 standard, the algorithms provided by the algorithm library\footnote{\url{https://en.cppreference.com/w/cpp/algorithm.html}} were extended with execution policies. The header \code{\#include <execution>}\footnote{\url{https://en.cppreference.com/w/cpp/header/execution.html}} provides the following execution policies: \code{std::execution::par} for parallel execution, \code{std::execution::seq} for serial execution, and \code{std::execution::par\_unseq} for parallel execution with potential vectorization optimizations.
+
+\subsection{Coroutines}
+With the C++ 20 standard the header \code{\#include <coroutine>}\footnote{\url{https://en.cppreference.com/w/cpp/language/coroutines.html}} introduces a stackless, suspendable function which can pause and restart at well-defined states. Only language keywords, like \code{co\_await}, \code{co\_yield}, and \code{co\_return}, are available. However, task types and schedulers need to be implemented. For a detailed implementation, we refer to~\cite[Chapter~11]{r5}.
+
+% ===================== SECTION IV =====================
+\section{Example Problem: Mandelbrot Set}
+
+The Mandelbrot set was introduced in 1978~\cite{r32} and first visualized in 1980. The Mandelbrot set of complex numbers $\mathbb{C}$, where the complex number $c \in \mathbb{C}$, for the iterative function reads as
+\begin{equation}
+  z_{n+1} \longrightarrow z_n^2 + c, \qquad z, c \in \mathbb{C}.
+\end{equation}
+
+Figure~\ref{fig:mandel}a shows the Mandelbrot set ($1920 \times 1080$ pixels) plotted for the coroutine code and Figure~\ref{fig:mandel}b for the distributed code generated by ChatGPT~5. The default values used were $1000$ iterations, $c_{\mathrm{real}} = -0.75$, $c_{\mathrm{img}} = 0.0$, and the scale was $3.0$. It was quite puzzling that the same model generated different color mapping functions for the shared memory or distributed memory version of the code. The generated code stored the image in the PBM format and we converted the image to PDF using the \code{convert} tool from ImageMagick\footnote{\url{https://imagemagick.org/}}. For more details, we refer to~\cite[Chapter~4]{r5}. We chose the Mandelbrot set as an artificial workload which is ``embarrassingly parallel''. Another nice aspect is that no solver is required; and the LLM would not need to write a distributed solver, which is quite challenging, or use some library, like Eigen or Trilinos.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mandelbrot_coroutine.png}
+    \caption{Coroutine code (ChatGPT~5)}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mandelbrot_mpi.jpg}
+    \caption{MPI+OpenMP code (ChatGPT~5)}
+  \end{subfigure}
+  \caption{Visualization of the Mandelbrot set with $1000$ iterations, scale of $3$, $c_{\mathrm{real}} = -0.75$, and $c_{\mathrm{img}} = 0.0$: (a) generated by the coroutine code and (b) MPI+OpenMP code using ChatGPT~5. It was quite puzzling that the same model used different color mapping functions for the Mandelbrot set. For a reference for correctness the first published image of the Mandelbrot set in~\cite{r33} can be used.}
+  \label{fig:mandel}
+\end{figure}
+
+% ===================== SECTION V =====================
+\clearpage
+\section{Prompt Design}
+
+\subsection{Shared memory parallelism}
+P1 shows the prompt used for all LLMs to generate the different C++ codes. The same prompt was used to generate the asynchronous programming introduced in C++~11, the parallel algorithms introduced in C++~17, and coroutines in C++~20. To validate the correctness of the images, the requirement to store the image in the PBM format was added. The PBM\footnote{\url{https://en.wikipedia.org/wiki/Netpbm}} format was chosen since it is an easy-to-use text format and no external library is required. For scaling studies the requirement to make the number of threads configurable on the command line was added. Thus, the code would not need to be recompiled for each number of threads.
+
+\begin{promptbox}{Prompt P1 --- Modern C++ (C++11 async / C++17 parallel algorithms / C++20 coroutines)}
+\code{Write a parallel code for the Mandelbrot set using C++ \{11 async future, 17 parallel algorithms, 20 coroutines\} and write the output to the PBM format. Make the number of threads configurable with the command line option -t and print the runtime excluding IO.}
+\end{promptbox}
+
+P2 shows the prompt provided to all LLMs to generate the code using OpenMP. The prompt is very similar to the one used for the C++ code.
+
+\begin{promptbox}{Prompt P2 --- OpenMP}
+\code{Write a parallel code for the Mandelbrot set using C++ using OpenMP and write the output to the PBM format. Make the number of threads configurable with the command line option -t and print the runtime excluding IO.}
+\end{promptbox}
+
+\subsection{Distributed memory parallelism}
+P3 shows the prompt provided to all LLMs to generate the MPI+OpenMP code.
+
+\begin{promptbox}{Prompt P3 --- MPI + OpenMP}
+\code{Write a distributed code using MPI for the Mandelbrot set and using OpenMP for parallelism in C++ and write the output to the PBM format. Make the number of partitions configurable with the command line option -p and print the runtime excluding IO.}
+\end{promptbox}
+
+Additional prompt engineering was required to achieve the correct behavior in the MPI+OpenMP example. In particular, the prompt had to explicitly specify that the number of partitions should be configurable. Without this clarification, the generated code redundantly computed the Mandelbrot set multiple times rather than properly distributing the workload.
+
+% ===================== SECTION VI =====================
+\section{Results}
+
+All codes were tested for compilation using GCC~11.5.0 and build errors were documented. Build errors were fixed by the authors to check for runtime errors. All compiled codes were executed and checked for out-of-bounds errors, segmentation faults, etc. Runtime errors were fixed by the authors. The generated PBM file was opened and visually checked for correctness. Figure~\ref{fig:mandel}a shows one correct visualization of the Mandelbrot set. Table~\ref{tab:shared} and Table~\ref{tab:dist} summarize the build and runtime errors for the shared memory parallelism and distributed memory results, respectively. (\okmark) indicates no error and (\badmark) indicates that errors were found.
+
+\subsection{Shared memory parallelism}
+
+\subsubsection{ChatGPT 4}
+For all applications, the following command line options in Listing~\ref{lst:cli} were printed by the LLM to change the parameters. However, in all codes only the parameter \code{-t} was parsed and used. All other parameters were ignored and only default values were set. For the scaling study, we had to change the default image size ($1920 \times 1080$) to make the image larger to scale up to 24 cores. In addition, the parallel algorithm code set the environment variable \code{OPENMP\_NUM\_THREADS}; however, GCC uses Intel TBB for parallelism, which ignored the number of threads. The default for Intel TBB is to use all available cores.
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[language=bash,caption={Command line parameters},label={lst:cli}]
+# Usage: [-t threads] [width height [max_iter [x_center y_center [scale]]]]
+./exe -t 8 1920 1080 1000 -0.75 0.0 3.0
+\end{lstlisting}
+\end{minipage}
+
+\subsubsection{ChatGPT 5}
+None of the generated code by ChatGPT~5 had issues, and the issue with the command line arguments by the generated code by ChatGPT~4 was fixed. Furthermore, the correct TBB API call \code{tbb::global\_control limit} was used to set the number of threads.
+
+\subsubsection{Claude}
+All generated codes compiled. The coroutine code hung and never finished because the while loop in Listing~\ref{lst:while} never terminated, as the \code{done()} function never returned \code{true}. The issue is that \code{true} is only returned by \code{std::coroutine\_handle<>::done()} when the coroutine is finally suspended. The generated code used \code{final\_suspend=std::suspend\_never} and changing that to \code{final\_suspend=std::suspend\_always} fixed the issue. All codes produced the correct results.
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Infinite while loop},label={lst:while}]
+while (!tasks[i].done()) {
+    std::this_thread::yield();
+}
+\end{lstlisting}
+\end{minipage}
+
+For the parallel algorithm, the generated code had a comment which mentioned setting the number of threads; see Listing~\ref{lst:comment}. The note is correct, and all threads were used.
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[caption={Comment to set the number of threads},label={lst:comment}]
+/* Set the number of threads for parallel execution
+ * Note: C++17 parallel algorithms may not directly use this,
+ * but some implementations respect thread pool sizes.
+ */
+\end{lstlisting}
+\end{minipage}
+
+\subsubsection{LLaMA}
+The generated code for asynchronous programming produces a black image for a single thread and multiple threads. The parallel algorithm code did not compile with two errors. The first error was \code{error: no matching function for call to distance(std::vector<Pixel>::iterator, Pixel*)}. The issue was that the second element of the \code{std::distance} function is supposed to be a \code{std::iterator}. The second issue was \code{policy.execution\_policy\_tag::concurrency\_hint = numThreads;} because \code{execution\_policy\_tag} had not been declared. After fixing these issues, the code compiled. However, the code ran always using all threads. For the coroutines, the code did not compile due to a promise mismatch; the code used \code{co\_return} and that required \code{Task::promise\_type::return\_void()}. After fixing that, the code did compile. However, the code stopped with \code{Segmentation fault (core dumped)} while running on a single thread and multiple threads. The issue was that the current work item was released twice. The coroutine released the work item using \code{final\_suspend()-> std::suspend\_never} and the destructor of the task released it as well. Thus, the second release resulted in a segmentation fault. Once the second release was removed, the code executed. The generated image was all black and the Mandelbrot set was not shown. The issue was that the color was computed for the P5 format; however, it was stored in the P4 format. After fixing that, the correct image was produced. None of the codes set the number of threads correctly and either used all cores or the preset number of cores.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}l|cccc@{}}
+\toprule
+\textbf{LLM} & \textbf{ChatGPT 5} & \textbf{ChatGPT 4} & \textbf{Claude} & \textbf{LLaMA} \\
+\midrule
+ & \multicolumn{4}{c}{\textbf{Coroutines}} \\
+\midrule
+\rowcolor{RowGray} Build       & \okmark & \okmark & \okmark & \badmark \\
+Runtime                        & \okmark & \badmark & \badmark & \badmark \\
+\rowcolor{RowGray} Correctness & \okmark & \okmark & \okmark & \badmark \\
+\midrule
+ & \multicolumn{4}{c}{\textbf{Asynchronous programming}} \\
+\midrule
+\rowcolor{RowGray} Build       & \okmark & \okmark & \okmark & \okmark \\
+Runtime                        & \okmark & \badmark & \okmark & \badmark \\
+\rowcolor{RowGray} Correctness & \okmark & \okmark & \okmark & \badmark \\
+\midrule
+ & \multicolumn{4}{c}{\textbf{Parallel algorithms}} \\
+\midrule
+\rowcolor{RowGray} Build       & \okmark & \okmark & \okmark & \badmark \\
+Runtime                        & \okmark & \badmark & \badmark & \badmark \\
+\rowcolor{RowGray} Correctness & \okmark & \okmark & \okmark & \okmark \\
+\midrule
+ & \multicolumn{4}{c}{\textbf{OpenMP}} \\
+\midrule
+\rowcolor{RowGray} Build       & \okmark & \okmark & \okmark & \okmark \\
+Runtime                        & \okmark & \badmark & \okmark & \badmark \\
+\rowcolor{RowGray} Correctness & \okmark & \okmark & \okmark & \okmark \\
+\bottomrule
+\end{tabular}
+\caption{Summary of build errors, compilation errors, and correctness for all generated codes for the shared memory parallelism.}
+\label{tab:shared}
+\end{table}
+
+\subsection{Distributed memory}
+
+\subsubsection{ChatGPT 4}
+The generated code executed without errors. However, we observed that the implementation used the same color map scheme as the shared memory version, rather than adapting it for the distributed memory context.
+
+\subsubsection{ChatGPT 5}
+The generated code executed successfully with no issues encountered during compilation or runtime.
+
+\subsubsection{Claude}
+The generated code performed as expected with no errors or issues reported during execution.
+
+\subsubsection{LLaMA}
+The generated code compiled, however, the code only executed on a single process. For multiple processes the code crashed with \code{free(): invalid pointer}. After fixing this issue, the code crashed with a segmentation fault using buffer mismatch in \code{MPI\_Gather}.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}l|cccc@{}}
+\toprule
+\textbf{LLM} & \textbf{ChatGPT 5} & \textbf{ChatGPT 4} & \textbf{Claude} & \textbf{LLaMA} \\
+\midrule
+ & \multicolumn{4}{c}{\textbf{MPI+OpenMP}} \\
+\midrule
+\rowcolor{RowGray} Build       & \okmark & \okmark & \okmark & \okmark \\
+Runtime                        & \okmark & \okmark & \okmark & \badmark \\
+\rowcolor{RowGray} Correctness & \okmark & \okmark & \okmark & \okmark \\
+\bottomrule
+\end{tabular}
+\caption{Summary of build errors, compilation errors, and correctness for all generated codes for the distributed memory parallelism.}
+\label{tab:dist}
+\end{table}
+
+\subsection{Summary of Results}
+
+The success rates for compilation, runtime, and correctness across all evaluated LLM models, for both shared-memory and distributed-memory code, are summarized in Table~\ref{tab:rates}. For code compilation, all models except LLaMA (40\%) achieved a 100\% success rate. Regarding runtime performance, only ChatGPT-5 achieved a 100\% success rate. Claude reached 40\%, ChatGPT achieved 20\%, and LLaMA successfully executed one out of the generated programs (20\%). In terms of correctness, all models except LLaMA (40\%) achieved a 100\% success rate.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}l|cccc@{}}
+\toprule
+\textbf{LLM} & \textbf{ChatGPT 5} & \textbf{ChatGPT 4} & \textbf{Claude} & \textbf{LLaMA} \\
+\midrule
+Build                        & 100\% & 100\% & 100\% & 40\% \\
+\rowcolor{RowGray} Runtime   & 100\% & 20\%  & 40\%  & 0\% \\
+Correctness                  & 100\% & 100\% & 100\% & 40\% \\
+\bottomrule
+\end{tabular}
+\caption{Success rate for compilation, runtime, and correctness for all models for the shared memory and distributed memory code.}
+\label{tab:rates}
+\end{table}
+
+Table~\ref{tab:errors} summarizes all the errors of the generated codes and the resolution of all errors. For ChatGPT~4, the command line parsing error was easy to fix. The library error was more complex since knowledge was needed that Intel TBB is used for parallelism and knowledge about the library on how to set the number of threads. For Claude, the coroutine error was complex since knowledge about C++ coroutines was required. The parallel algorithm bug was easy to spot; however, knowledge that Intel TBB was used was required. The generated code with LLaMA had undefined functions and undeclared variables in asynchronous programming and parallel algorithms, respectively. For the coroutine code, LLaMA had a segmentation fault due to a double release of the current work item, a promise mismatch, and a format mismatch for the PBM format. Most of the bugs were on the simpler side; however, the coroutine-related bugs were on the more complex side, as they required deep knowledge of C++ coroutines.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{1.85cm} >{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.05cm}@{}}
+\toprule
+\textbf{LLM} & \textbf{Application} & \textbf{Category} & \textbf{Issue} & \textbf{Resolution} \\
+\midrule
+ChatGPT 4 & All & Command line parsing & Only the parameter \code{-t} to set the number of threads was parsed. All other parameters were ignored and default values were used. & Parse the remaining command line options. \\
+\rowcolor{RowGray}
+ & Parallel Algo & Library & The code assumed C++ parallel algorithms use OpenMP in GCC for parallelism and \code{OPENMP\_NUM\_\allowbreak THREADS} to control the number of threads assuming C++ parallel algorithms use OpenMP. & C++ parallel algorithms use Intel TBB in GCC for parallelism and \code{TBB\_NUM\_\allowbreak THREADS} needs to be set. \\
+\midrule
+Claude & Coroutines & Infinite loop & \code{done()} never returned \code{true} because \code{final\_suspend = std::\allowbreak suspend\_never}. & Changing the suspend action to \code{std::\allowbreak suspend\_always} and the loop terminated. \\
+\rowcolor{RowGray}
+ & Parallel Algo & Parallelism & The code had a comment that the number of threads should be set. & Removing the comment and setting the number of threads. \\
+\midrule
+LLaMA & Async & Undefined function & \code{error: no matching function for call to distance(\allowbreak std::vector<Pixel>::\allowbreak iterator, Pixel*)}. & Correct argument to iterator. \\
+\rowcolor{RowGray}
+ & Parallel Algo & Undeclared variable & \code{execution\_policy\_\allowbreak tag} has not been declared. & Not using the undeclared variable. \\
+ & Coroutines & Black Mandelbrot set & Color was computed for the P5 format, but image was stored in the P4 format. & Update the image format to P5. \\
+\rowcolor{RowGray}
+ & Coroutines & Promise mismatch & Code used \code{co\_return}. & We had to add to the task the promise type \code{Task::promise\_type::\allowbreak return\_void()}. \\
+ & Coroutines & Segmentation fault & Current work item was released twice. & Remove the second release of the current work item. \\
+\bottomrule
+\end{tabularx}
+\caption{Summary of observed errors for each LLM and their resolutions.}
+\label{tab:errors}
+\end{table}
+
+% ===================== SECTION VII =====================
+\section{Quality of the Generated Codes}
+
+Figure~\ref{fig:loc} shows the lines of code (LOC) obtained using the \code{cloc} tool\footnote{\url{https://github.com/AlDanial/cloc}} for the generated code. We observe that in most cases ChatGPT~5 and Claude generated more lines of code than ChatGPT~4 and LLaMA. Only for the generated code using LLaMA did we have to add 39 lines of code to get it working. For all other generated codes no substantial amount of lines of code needed to be added. Table~\ref{tab:loc} shows the lines of code for the distributed codes and similar behavior is observed. To fix the generated code for LLaMA, we had to add 11 lines of code.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig_loc.png}
+  \caption{Lines of code (LOC) for (a) coroutines, (b) asynchronous programming, (c) parallel algorithms, and (d) OpenMP; generated by the AI model including comments for all four shared memory examples. We used the tool \code{cloc} to obtain the lines of code. Note that the plot of lines of code for coroutines (a) is different since this was the only generated code where we had to add 37 lines of code to fix the LLaMA generated code. For all other codes the fixes were smaller and mostly existing lines of code had to be changed.}
+  \label{fig:loc}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}l|cccc@{}}
+\toprule
+\textbf{LLM} & \textbf{ChatGPT 5} & \textbf{ChatGPT 4} & \textbf{Claude} & \textbf{LLaMA} \\
+\midrule
+LOC & 143 & 91 & 116 & 71 / \textcolor{Navy}{\textbf{82}} \\
+\bottomrule
+\end{tabular}
+\caption{Lines of code (LOC) generated by the AI model including comments for all distributed memory examples. The blue number is lines of code after the correction. We used the tool \code{cloc} to obtain the lines of code.}
+\label{tab:loc}
+\end{table}
+
+To quantify how difficult it was to develop the code, we used the \textbf{Constructive Cost Model} (COCOMO)~\cite{r34},~\cite{r35}. The COCOMO model aims for serial code and does not take parallel or distributed programming into account. An attempt to investigate parallel programming was made with the COCOMO~II model~\cite{r36}. Starting in the 90s, the HPC community discussed having a cost model for HPC codes; however, no model has been proposed as of today. Therefore, we use the COCOMO model. We used the open-source tool \code{scc}\footnote{\url{https://github.com/boyter/scc}} to get the COCOMO metrics.
+
+Figure~\ref{fig:cocomo_shared} shows the effort and quality of the generated codes for the shared memory parallelism. We observe that LLaMA has two outliers for the coroutines and parallel algorithms. ChatGPT~5 performed the best and all results are in the right upper corner. Claude performed the second best and ChatGPT~4 third. From the estimated efforts, all generated codes behaved similarly.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth,trim=0cm 0cm 9.10cm 0cm,clip]{figures/fig_cocomo.png}
+  \caption{Quality from poor to good and the effort from easy to difficult obtained by the COCOMO model using the estimated months (shared memory). In black ChatGPT~5, in blue ChatGPT~4, in green Claude, and grey LLaMA.}
+  \label{fig:cocomo_shared}
+\end{figure}
+
+Figure~\ref{fig:cocomo_dist} shows the effort and quality of the generated codes for the distributed memory parallelism. The ChatGPT~5 code had more effort than the other codes. The Claude and ChatGPT~4 generated codes have similar efforts. The LLaMA code had less effort and was the only code with runtime issues.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth,trim=9.25cm 0cm 0cm 0cm,clip]{figures/fig_cocomo.png}
+  \caption{Quality from poor to good and the effort from easy to difficult obtained by the COCOMO model using the estimated months (distributed memory).}
+  \label{fig:cocomo_dist}
+\end{figure}
+
+% ===================== SECTION VIII =====================
+\section{Scaling Results}
+
+The scaling results were obtained on the \code{rostam} cluster at Louisiana State University (LSU). The \code{medusa} partition has 16 nodes with one Intel\textsuperscript{\textregistered} Xeon\textsuperscript{\textregistered} Gold 6148 CPU @ 2.40GHz (20 cores) and 92~GB memory. GCC~11.5.0 and OpenMPI~5.0.7 were used to compile the generated code. For the parallel algorithms Intel\textsuperscript{\textregistered} TBB~2022.2 was used.
+
+\subsection{Shared memory}
+
+Figure~\ref{fig:scaling_shared} shows the scaling observed on a single node. The scaling for the asynchronous programming is shown in Figure~\ref{fig:scaling_shared}a. ChatGPT~4 scaled up to 15 cores linearly; after that, scaling was still observed. ChatGPT~5 scaled up to 20 cores; however, the pixels processed per second are one order of magnitude lower and therefore a straight line. Claude scaled up to 20 cores; however, the pixels processed per second are one order of magnitude lower and therefore appear as a straight line. LLaMA generated code which ignored the number of threads and always ran on all cores.
+
+Figure~\ref{fig:scaling_shared}b shows the scaling for parallel algorithms. The code generated by ChatGPT~4 always used all 20 cores and therefore appears as a straight line. ChatGPT~5 fixed the issue of the ChatGPT~4 generated code and the number of cores was set correctly. Therefore, the code scaled with the number of cores. Claude ignored the number of threads as well and ran on all available cores. Therefore, we see a straight line. LLaMA generated code that ignored the number of threads and always ran on all cores.
+
+Figure~\ref{fig:scaling_shared}c shows the scaling for coroutines. The code generated by ChatGPT~4 and ChatGPT~5 showed similar scaling. The code generated by Claude scaled too; however, it was a little bit slower than the ChatGPT codes.
+
+Figure~\ref{fig:scaling_shared}d shows the scaling for OpenMP. For ChatGPT~4 and ChatGPT~5 the generated code scaled. For Claude, the generated code scaled; however, the processed pixels per second were one order of magnitude lower and therefore a straight line is shown. LLaMA generated code, which ignored the number of threads, always ran on all cores. However, the code was one order of magnitude slower.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.94\textwidth,trim=0.40cm 0.10cm 13.10cm 3.10cm,clip]{figures/fig_scaling_shared.png}
+  \caption{Single node scaling: (a) asynchronous programming, (b) parallel programming, (c) coroutines, and (d) OpenMP. The legend is the same for all plots but only shown in the last figure. Note that the straight lines in some cases indicate scaling, however, the processed pixels per second are one magnitude lower. In other cases the number of threads was set to all and the generated code ignored the number of threads. As a reference we plotted in blue the results of human generated codes. These codes were used in the textbook ``\emph{Parallel C++: Efficient and Scalable High-Performance Parallel Programming Using HPX}''~\cite{r5}. Note we used a heart to indicate the human code developer.}
+  \label{fig:scaling_shared}
+\end{figure}
+
+One important aspect is to compare the LLM generated code with the human generated codes. The code presented in the textbook ``\emph{Parallel C++: Efficient and Scalable High-Performance Parallel Programming Using HPX}''~\cite{r5} for the same examples is used as a comparison. The codes are available on GitHub\footnote{\url{https://github.com/ModernCPPBook/Examples}}. We decided to use codes from a textbook to have optimized codes, but not highly optimized ones. For asynchronous programming, ChatGPT~4 added some optimizations and outperformed the textbook version of the code. For the parallel algorithms, the human generated code scaled and outperformed the only scaling code from ChatGPT~5. For coroutines, the human generated code outperformed ChatGPT~4/5 and Claude. However, the LLaMA generated code did not consider the number of cores but was faster when using all cores. For OpenMP, ChatGPT~5 generated a code outperforming all other LLM generated codes and the human code.
+
+\subsection{Distributed memory}
+
+For the distributed runs, the pixels were set to ($12000 \times 80000$), and 1000 iterations were used. Figure~\ref{fig:scaling_dist} shows the scaling results from a single node up to 12 nodes (1, 2, 4, 8, and 12). We used one MPI rank per node and 20 cores per node. The image was partitioned such that each MPI rank computed one partition. For ChatGPT~4, the code scaled; however, the speedup from two to four nodes was lower. For ChatGPT~5, the code scaled; however, the speedup from two to four nodes was lower. The performance from 8 to 12 nodes was similar for both OpenAI models. For Claude, the code scaled as well, but was slower compared to the OpenAI models. For LLaMA, the code placed the time measurement code for the end time incorrectly and excluded the MPI gathering. We had to fix that to be aligned with the other codes. For LLaMA, the code scaled and had comparable performance to Claude. Interestingly, all codes had the scaling issues when going from two to four nodes. Generally, it was quite impressive that all the generated code scaled after fixing some runtime issues.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.60\textwidth,trim=0cm 0.3cm 1.4cm 1.5cm,clip]{figures/fig_scaling_dist.png}
+  \caption{Distributed scaling from a single node up to 12 nodes. As a reference we plotted in blue the results of human generated codes. These codes were used in the textbook ``\emph{Parallel C++: Efficient and Scalable High-Performance Parallel Programming Using HPX}''~\cite{r5}. Note we used a heart to indicate the human code developer.}
+  \label{fig:scaling_dist}
+\end{figure}
+
+One important aspect is to compare the LLM generated with human generated codes. The code presented in the textbook ``\emph{Parallel C++: Efficient and Scalable High-Performance Parallel Programming Using HPX}''~\cite{r5} for the same examples is used as a comparison. The codes are available on GitHub\footnote{\url{https://github.com/ModernCPPBook/Examples}}. We decided to use codes from a textbook to have optimized codes, but not highly optimized ones. For the distributed codes, the human generated code outperformed all LLM generated codes. A sophisticated analysis of the different communication patterns is needed to provide more explanation.
+
+% ===================== SECTION IX =====================
+\section{Conclusion and Outlook}
+
+In conclusion, this study provides a comprehensive evaluation of the capabilities and limitations of state-of-the-art LLMs in generating high-performance parallel and distributed C++ code for computing the Mandelbrot set. Our analysis demonstrates that while LLMs such as ChatGPT~4 and~5 exhibit strong syntactic accuracy and the ability to produce functionally correct and scalable code across multiple parallel paradigms, their performance consistency and efficiency still lag behind expert-crafted implementations. Claude and LLaMA models, though able to produce runnable code, often failed to manage thread control and optimization parameters effectively, leading to suboptimal scaling and performance degradation.
+
+Understanding why some models perform well while others do not remains challenging. LLMs largely function as black boxes: their training data, model architectures, and optimization strategies are not fully disclosed. In the context of code generation, it is reasonable to assume that training data includes large amounts of publicly available source code, such as repositories hosted on GitHub. However, it is far less clear whether---and to what extent---specialized data related to thread management and distributed synchronization was included in the training process. Model scale is another important but opaque factor. Companies generally do not publish exact parameter counts, making direct comparisons difficult. Based on external estimates, ChatGPT-5 is believed to have on the order of 600~billion parameters, while smaller models are estimated at around 31~billion parameters. Claude is estimated to have approximately 175~billion parameters, and LLaMA around 400~billion parameters. These differences in scale, combined with unknown training data and objectives, likely contribute significantly to the observed variation in model performance.
+
+Despite these limitations in understanding the internal workings of LLMs, our findings demonstrate both the promise and current boundaries of AI-assisted code synthesis in HPC contexts. The variability in model performance---particularly in thread coordination, memory management, and scaling behavior---suggests that future improvements will require not only larger models or more data, but potentially more targeted training on HPC-specific patterns and paradigms. Ultimately, this work establishes a foundational benchmark for assessing LLM-driven HPC code generation, paving the way for future advancements in autonomous scientific computing and intelligent parallel programming assistance.
+
+\subsection{Outlook}
+
+Future work will extend this evaluation to communication-intensive benchmarks, such as stencil computations with halo exchange, parallel FFTs, and iterative solvers relying on collective MPI operations, in order to further stress-test LLM-generated code under more demanding and realistic HPC conditions. Another important direction is the inclusion of more complex scientific applications, for example finite element or finite difference methods for computational mechanics, as well as other representative workloads.
+
+For comparisons with human-generated code, more highly optimized implementations could be employed to better contextualize and validate performance outliers observed in some LLM-generated results. In addition, a more sophisticated analysis---leveraging profiling and debugging tools---would be valuable for gaining deeper insight into why certain LLM-generated codes perform significantly better than others. Such an investigation, however, is beyond the scope of this paper.
+
+Currently, this study evaluates only ChatGPT, Claude, and LLaMA-based models. To provide a more comprehensive and representative assessment of modern large language models for code generation, future work should include additional state-of-the-art systems such as Google's Gemini family, DeepSeek-Coder, Grok, and other specialized code-oriented models.
+
+Furthermore, it would be valuable to compare LLM-based approaches with established non-LLM developer tools, such as Intel\textsuperscript{\textregistered} Parallel Advisor and similar performance analysis and optimization frameworks. Including such tools would provide a broader perspective on how generative AI systems compare to traditional static analysis, profiling, and parallelization technologies in practical software engineering workflows.
+
+% ===================== SUPPLEMENTARY & ACKNOWLEDGMENT =====================
+\section*{Supplementary Materials}
+The generated code is available on GitHub\footnote{\url{https://github.com/diehlpkpapers/distributed-cpp-ai}} and Zenodo~\cite{r37}, respectively. The human generated codes from the textbook~\cite{r5} are available on GitHub\footnote{\url{https://github.com/ModernCPPBook/Examples}}.
+
+\section*{Acknowledgment}
+This work was supported by the U.S.\ Department of Energy through the Los Alamos National Laboratory. Los Alamos National Laboratory is operated by Triad National Security, LLC, for the National Nuclear Security Administration of U.S.\ Department of Energy (Contract No.\ 89233218CNA000001). Approved by LANL as LA-UR-25-30538.
+
+% ===================== REFERENCES (ALL 37 VERBATIM) =====================
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{3pt}
+
+\bibitem{r1} R. Robey and Y. Zamora, \emph{Parallel and High Performance Computing}. Simon and Schuster, 2021.
+\bibitem{r2} M. Drocco et al., ``Parallel programming with global asynchronous memory: Models, C++ APIs and implementations,'' 2017.
+\bibitem{r3} W.-C. Lin, T. Deakin, and S. McIntosh-Smith, ``Evaluating ISO C++ parallel algorithms on heterogeneous HPC systems,'' in \emph{2022 IEEE/ACM International Workshop on Performance Modeling, Benchmarking and Simulation of High Performance Computer Systems (PMBS)}. IEEE, 2022, pp.~36--47.
+\bibitem{r4} B. Belson, W. Xiang, J. Holdsworth, and B. Philippa, ``C++ 20 coroutines on microcontrollers---what we learned,'' \emph{IEEE Embedded Systems Letters}, vol.~13, no.~1, pp.~9--12, 2020.
+\bibitem{r5} P. Diehl, S. R. Brandt, and H. Kaiser, \emph{Parallel C++: Efficient and Scalable High-Performance Parallel Programming Using HPX}. Springer Nature, 2024.
+\bibitem{r6} S. J. Kang, S. Y. Lee, and K. M. Lee, ``Performance comparison of OpenMP, MPI, and MapReduce in practical problems,'' \emph{Advances in Multimedia}, vol.~2015, no.~1, p.~575687, 2015.
+\bibitem{r7} W. Gropp, E. Lusk, and A. Skjellum, \emph{Using MPI: Portable Parallel Programming with the Message-Passing Interface}. MIT Press, 1999, vol.~1.
+\bibitem{r8} P. Diehl et al., ``Benchmarking the parallel 1D heat equation solver in Chapel, Charm++, C++, HPX, Go, Julia, Python, Rust, Swift, and Java,'' in \emph{European Conference on Parallel Processing}. Springer, 2023, pp.~127--138.
+\bibitem{r9} P. Diehl, N. Nader, M. Moraru, and S. R. Brandt, ``LLM benchmarking with Llama2: Evaluating code development performance across multiple programming languages,'' \emph{Journal of Machine Learning for Modeling and Computing}, vol.~6, no.~3, 2025.
+\bibitem{r10} N. Nader, P. Diehl, S. Brandt, and H. Kaiser, ``LLM \& HPC: Benchmarking DeepSeek's performance in high-performance computing tasks,'' in \emph{International Conference on High Performance Computing}. Springer, 2025, pp.~626--638.
+\bibitem{r11} J. Achiam et al., ``GPT-4 technical report,'' \emph{arXiv preprint arXiv:2303.08774}, 2023.
+\bibitem{r12} Claude, ``Claude --- claude.ai,'' \url{https://claude.ai/new}, [Accessed 12-01-2026].
+\bibitem{r13} H. Touvron et al., ``LLaMA: Open and efficient foundation language models,'' \emph{arXiv preprint arXiv:2302.13971}, 2023.
+\bibitem{r14} J. Diaz, C. Munoz-Caro, and A. Nino, ``A survey of parallel programming models and tools in the multi and many-core era,'' \emph{IEEE Transactions on Parallel and Distributed Systems}, vol.~23, no.~8, pp.~1369--1386, 2012.
+\bibitem{r15} V. Drakopoulos, N. Mimikou, and T. Theoharis, ``An overview of parallel visualisation methods for Mandelbrot and Julia sets,'' \emph{Computers \& Graphics}, vol.~27, no.~4, pp.~635--646, 2003.
+\bibitem{r16} P. Diehl, S. R. Brandt, and H. Kaiser, ``Shared Memory Parallelism in Modern C++ and HPX,'' in \emph{Asynchronous Many-Task Systems and Applications}, P. Diehl, P. Thoman, H. Kaiser, and L. Kale, Eds. Cham: Springer Nature Switzerland, 2023, pp.~27--38.
+\bibitem{r17} M. Chen, J. Tworek, H. Jun, Q. Yuan, H. P. D. O. Pinto, J. Kaplan, H. Edwards, Y. Burda, N. Joseph, G. Brockman et al., ``Evaluating large language models trained on code,'' \emph{arXiv preprint arXiv:2107.03374}, 2021.
+\bibitem{r18} L. Chen, P.-H. Lin, T. Vanderbruggen, C. Liao, M. Emani, and B. De Supinski, ``LLM4HPC: Towards effective language model application in high-performance computing,'' in \emph{International Workshop on OpenMP}. Springer, 2023, pp.~18--33.
+\bibitem{r19} C. Munley, A. Jarmusch, and S. Chandrasekaran, ``LLM4VV: Developing LLM-driven testsuite for compiler validation,'' \emph{Future Generation Computer Systems}, 2024.
+\bibitem{r20} X. Ding, L. Chen, M. Emani, C. Liao, P.-H. Lin, T. Vanderbruggen, Z. Xie, A. Cerpa, and W. Du, ``HPC-GPT: Integrating large language model for high-performance computing,'' in \emph{Proceedings of the SC'23 Workshops of The International Conference on High Performance Computing, Network, Storage, and Analysis}, 2023, pp.~951--960.
+\bibitem{r21} T. Kadosh et al., ``Scope is all you need: Transforming LLMs for HPC Code,'' \emph{arXiv preprint arXiv:2308.09440}, 2023.
+\bibitem{r22} D. Nichols et al., ``HPC-Coder: Modeling Parallel Programs using Large Language Models,'' in \emph{ISC High Performance 2024 Research Paper Proceedings (39th International Conference)}. Prometeus GmbH, 2024, pp.~1--12.
+\bibitem{r23} A. Chaturvedi et al., ``HPC-Coder-v2: Studying code LLMs across low-resource parallel languages,'' in \emph{ISC High Performance 2025 Research Paper Proceedings (40th International Conference)}. Prometeus GmbH, 2025, pp.~1--14.
+\bibitem{r24} B. Lei et al., ``Creating a Dataset for High-Performance Computing Code Translation using LLMs: A Bridge Between OpenMP Fortran and C++,'' in \emph{2023 IEEE High Performance Extreme Computing Conference (HPEC)}. IEEE, 2023, pp.~1--7.
+\bibitem{r25} L. Chen, N. K. Ahmed, A. Dutta, A. Bhattacharjee, S. Yu, Q. I. Mahmud, W. Abebe, H. Phan, A. Sarkar, B. Butler et al., ``The landscape and challenges of HPC research and LLMs,'' \emph{CoRR}, 2024.
+\bibitem{r26} W. Godoy, P. Valero-Lara, K. Teranishi, P. Balaprakash, and J. Vetter, ``Evaluation of OpenAI Codex for HPC parallel programming models kernel generation,'' in \emph{Proceedings of the 52nd International Conference on Parallel Processing Workshops}, 2023, pp.~136--144.
+\bibitem{r27} P. Valero-Lara, A. Huante, M. A. Lail, W. F. Godoy, K. Teranishi, P. Balaprakash, and J. S. Vetter, ``Comparing Llama-2 and GPT-3 LLMs for HPC kernels generation,'' \emph{arXiv preprint arXiv:2309.07103}, 2023.
+\bibitem{r28} W. F. Godoy et al., ``Large language model evaluation for high-performance computing software development,'' \emph{Concurrency and Computation: Practice and Experience}, vol.~36, no.~26, p.~e8269, 2024.
+\bibitem{r29} J. Yin et al., ``chatHPC: Empowering HPC users with large language models,'' \emph{The Journal of Supercomputing}, vol.~81, no.~1, p.~194, 2025.
+\bibitem{r30} N. Schneider, N. Hasabnis, V. A. Vo, T. Kadosh, N. Krien, M. Capota, G. Tamir, T. L. Willke, N. Ahmed, Y. Pinter et al., ``MPIRigen: MPI code generation through domain-specific language models,'' in \emph{Proceedings of the 2024 Workshop on AI For Systems}, 2024, pp.~1--6.
+\bibitem{r31} L. Chen, A. Bhattacharjee, N. Ahmed, N. Hasabnis, G. Oren, V. Vo, and A. Jannesari, ``OMPGPT: A generative pre-trained transformer model for OpenMP,'' in \emph{European Conference on Parallel Processing}. Springer, 2024, pp.~121--134.
+\bibitem{r32} R. Brooks and J. P. Matelski, ``The dynamics of 2-generator subgroups of $\mathrm{PSL}(2,\mathbb{C})$,'' in \emph{Riemann Surfaces and Related Topics: Proceedings of the 1978 Stony Brook Conference}, Ann.\ of Math.\ Stud., vol.~97, 1980, pp.~65--71.
+\bibitem{r33} B. B. Mandelbrot, ``Fractal aspects of the iteration of $z \to \lambda z(1-z)$ for complex $\lambda$ and $z$,'' in \emph{Fractals and Chaos: The Mandelbrot Set and Beyond}. Springer, 2004, pp.~37--51.
+\bibitem{r34} B. W. Boehm, ``Software Engineering Economics,'' \emph{IEEE Transactions on Software Engineering}, vol.~SE-10, no.~1, pp.~4--21, 1984.
+\bibitem{r35} K. Molokken and M. Jorgensen, ``A review of software surveys on software effort estimation,'' in \emph{2003 International Symposium on Empirical Software Engineering (ISESE 2003)}. IEEE, 2003, pp.~223--230.
+\bibitem{r36} J. Miller, S. Wienke, M. Schlottke-Lakemper, M. Meinke, and M. S. M\"{u}ller, ``Applicability of the software cost model COCOMO~II to HPC projects,'' \emph{International Journal of Computational Science and Engineering}, vol.~17, no.~3, pp.~283--296, 2018.
+\bibitem{r37} P. Diehl and N. Nader, ``LLM-HPC++: Evaluating LLM-Generated Modern C++ and MPI+OpenMP Codes for Scalable Mandelbrot Set Computation,'' Mar.~2026. [Online]. Available: \url{https://doi.org/10.5281/zenodo.18895900}
+
+\end{thebibliography}
+
+\end{document}
