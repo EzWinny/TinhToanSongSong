@@ -16,7 +16,7 @@ are installed automatically from `requirements.txt`.
 
 | App | Provides | Installed version |
 |---|---|---|
-| Python 3.9+ with `pip` | runs the suite; `matplotlib`, `numpy`, `pillow` | 3.14.7 |
+| Python 3.9+ with `pip` | runs the suite; `matplotlib`, `numpy`, `pillow`, `psutil` (CPU time) | 3.14.7 |
 | WinLibs MinGW-W64 UCRT64 | `g++` (C++11/17/20), `libgomp` for `-fopenmp` | 16.2.0 r3 |
 | MSYS2 UCRT64 | `C:\msys64\ucrt64\include` + `lib` searched by `g++` | `ucrt64` |
 | oneAPI TBB (MSYS2 package) | `tbb/parallel_for.h`, `libtbb12.dll.a`, `libtbb12.dll` | 2023.1.0-1 |

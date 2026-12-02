@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """HPC Mandelbrot benchmark suite: compile, time, verify images, chart, report.
 
-Run from anywhere:  python benchmark_suite.py
+Run from anywhere:  python benchmark_suite_3.py
 Layout (relative to this file): src/*.cpp -> bin/*.exe -> out/*
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import csv
 import html
+import json
 import math
 import os
 import re
@@ -26,7 +27,8 @@ ROOT = Path(__file__).resolve().parent
 # 0. Dependencies (install only what is actually missing)
 # ---------------------------------------------------------------------------
 _MISSING = []
-for _mod, _pip in (("matplotlib", "matplotlib"), ("numpy", "numpy"), ("PIL", "pillow")):
+for _mod, _pip in (("matplotlib", "matplotlib"), ("numpy", "numpy"),
+                   ("PIL", "pillow"), ("psutil", "psutil")):
     try:
         __import__(_mod)
     except ImportError:
@@ -43,6 +45,7 @@ matplotlib.use("Agg")  # headless; results are shown via out/dashboard.html at t
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
+import psutil
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -51,6 +54,8 @@ SRC, BIN, OUT = ROOT / "src", ROOT / "bin", ROOT / "out"
 PREVIEWS = OUT / "previews"
 TIMEOUT_S = 30.0
 TRIALS = 3
+SWEEP = [1, 2, 4, 6, 8, 10, 12]
+SWEEP_LABEL = "Sweep (t): " + ", ".join(str(t) for t in SWEEP)
 IMAGE_SUFFIXES = (".pgm", ".pbm", ".ppm", ".png")
 
 
@@ -142,19 +147,81 @@ def stage1():
 # ---------------------------------------------------------------------------
 # Stage 2 helpers: run, time parsing, image discovery
 # ---------------------------------------------------------------------------
-def run_cmd(cmd, cwd=ROOT, timeout=TIMEOUT_S):
+def _tree_cpu(proc):
+    """(user, system) CPU seconds of a process and all its children (MPI ranks)."""
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                           errors="replace", timeout=timeout)
-        return p.returncode, p.stdout + p.stderr, False
-    except subprocess.TimeoutExpired as e:
-        out = e.stdout or ""
-        err = e.stderr or ""
-        if isinstance(out, bytes):
-            out = out.decode("utf-8", "replace")
-        if isinstance(err, bytes):
-            err = err.decode("utf-8", "replace")
-        return None, out + err + f"\n[timeout after {timeout}s]", True
+        own = proc.cpu_times()
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return 0.0, 0.0
+    # On POSIX, children_user/system already account for reaped children.
+    cu = getattr(own, "children_user", 0.0)
+    cs = getattr(own, "children_system", 0.0)
+    if cu or cs:
+        return own.user + cu, own.system + cs
+    user, system = own.user, own.system
+    try:
+        for child in proc.children(recursive=True):
+            try:
+                c = child.cpu_times()
+                user += c.user
+                system += c.system
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        pass
+    return user, system
+
+
+def _kill_tree(proc):
+    try:
+        children = proc.children(recursive=True)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        children = []
+    for child in children:
+        try:
+            child.kill()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+    try:
+        proc.kill()
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        pass
+
+
+def run_cmd(cmd, cwd=ROOT, timeout=TIMEOUT_S, env=None):
+    """Run a child and return (rc, output, timed_out, wall_s, cpu_metrics).
+
+    cpu_metrics holds user/system/total CPU seconds of the whole process tree,
+    sampled during the run so MPI ranks exiting before mpiexec are counted.
+    """
+    start = time.perf_counter()
+    proc = psutil.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE, text=True, errors="replace")
+    user_cpu = system_cpu = 0.0
+
+    def sample():
+        nonlocal user_cpu, system_cpu
+        u, s = _tree_cpu(proc)
+        user_cpu, system_cpu = max(user_cpu, u), max(system_cpu, s)
+
+    while True:
+        sample()
+        try:
+            out, err = proc.communicate(timeout=0.001)
+        except subprocess.TimeoutExpired:
+            if time.perf_counter() - start < timeout:
+                continue
+            _kill_tree(proc)
+            out, err = proc.communicate()
+            sample()
+            metrics = {"user": user_cpu, "system": system_cpu,
+                       "cpu": user_cpu + system_cpu}
+            return None, out + err + f"\n[timeout after {timeout}s]", True, \
+                   time.perf_counter() - start, metrics
+        sample()
+        metrics = {"user": user_cpu, "system": system_cpu,
+                   "cpu": user_cpu + system_cpu}
+        return proc.returncode, out + err, False, time.perf_counter() - start, metrics
 
 
 def parse_time(text: str):
@@ -191,7 +258,8 @@ def locate_image(before, started_ns, expected=None):
     return newest
 
 
-def make_record(variant, threads, trial, rc, stdout, timed_out, image, note=""):
+def make_record(variant, threads, trial, rc, stdout, timed_out, image, note="",
+                wall_s=0.0, cpu=None):
     t = None if timed_out else parse_time(stdout)
     if timed_out:
         status = "HANG/TIMEOUT"
@@ -201,18 +269,22 @@ def make_record(variant, threads, trial, rc, stdout, timed_out, image, note=""):
         status = f"EXIT{rc}"
     else:
         status = "OK"
+    cpu = cpu or {"user": 0.0, "system": 0.0, "cpu": 0.0}
     return {
         "variant": variant, "threads": threads, "trial": trial,
         "time_s": t, "status": status, "timeout": timed_out,
         "image": str(image) if image else None, "note": note,
+        "wall_s": wall_s, "user_time_s": cpu["user"], "system_time_s": cpu["system"],
+        "cpu_s": cpu["cpu"],
+        "effective_cores": (cpu["cpu"] / wall_s) if wall_s > 0 else None,
         "stdout": stdout[-600:].strip(),
     }
 
 
 def stage2_shared(compiled):
     machines = os.cpu_count() or 1
-    threads = sorted(set([1, 2, 4, 8, machines]))
-    print(f"  logical CPUs={machines}; sweep={threads}")
+    threads = SWEEP
+    print(f"  logical CPUs={machines}; {SWEEP_LABEL}")
     records = []
     for name in SHARED:
         if compiled[name]["status"] != "PASS":
@@ -220,23 +292,26 @@ def stage2_shared(compiled):
             continue
         for t in threads:
             times = []
+            env = os.environ.copy()
+            env["OMP_NUM_THREADS"] = str(t)  # matches the -t flag for OpenMP variants
             for trial in range(1, TRIALS + 1):
                 expected = OUT / f"{name}_t{t}.pgm"
                 before = image_snapshot()
                 started = time.time_ns()
                 cmd = [str(BIN / f"{name}.exe"), "-t", str(t), "-o", str(expected)]
-                rc, out, to = run_cmd(cmd)
+                rc, out, to, wall, cpu = run_cmd(cmd, env=env)
                 img = locate_image(before, started, expected)
                 note = ""
                 # graceful fallback if -o is not understood
                 if not to and (rc != 0 or img is None):
                     before2 = image_snapshot()
                     started2 = time.time_ns()
-                    rc, out2, to = run_cmd([str(BIN / f"{name}.exe"), "-t", str(t)])
+                    rc, out2, to, wall, cpu = run_cmd(
+                        [str(BIN / f"{name}.exe"), "-t", str(t)], env=env)
                     out += "\n[fallback without -o]\n" + out2
                     img = locate_image(before2, started2)
                     note = "-o unsupported; used fallback output"
-                rec = make_record(name, t, trial, rc, out, to, img, note)
+                rec = make_record(name, t, trial, rc, out, to, img, note, wall, cpu)
                 records.append(rec)
                 times.append(rec["time_s"])
             good = [x for x in times if x is not None]
@@ -256,25 +331,37 @@ def stage2_mpi(compiled, max_threads):
     if not Path(mpiexec).exists() and shutil.which("mpiexec") is None:
         print("  mpi: skipped (mpiexec not found)")
         return records
-    ranks = [p for p in (1, 2, 4) if p <= max_threads]
+    physical = psutil.cpu_count(logical=False) or max_threads
+    ranks = SWEEP
+    # MS-MPI accepts more ranks than physical cores; OpenMPI needs --oversubscribe.
+    extra = [] if "Microsoft MPI" in str(mpiexec) else \
+            (["--oversubscribe"] if max(ranks) > physical else [])
+    if max(ranks) > physical:
+        print(f"  physical cores={physical}; ranks up to {max(ranks)} are SMT-oversubscribed"
+              + (" (--oversubscribe added)" if extra else " (MS-MPI needs no flag)"))
+    # Pin each MPI rank to a single OpenMP thread: p=1 must be exactly
+    # 1 rank x 1 thread, not one rank fanning out over every hardware thread.
+    env = os.environ.copy()
+    env["OMP_NUM_THREADS"] = "1"
     for p in ranks:
         expected = OUT / f"mpi_p{p}.pgm"
         for trial in range(1, TRIALS + 1):
             before = image_snapshot()
             started = time.time_ns()
-            cmd = [mpiexec, "-n", str(p), exe, "-t", "1", "-o", str(expected)]
-            rc, out, to = run_cmd(cmd)
+            cmd = [mpiexec, *extra, "-n", str(p), exe, "-p", str(p), "-o", str(expected)]
+            rc, out, to, wall, cpu = run_cmd(cmd, env=env)
             img = locate_image(before, started, expected)
             note = ""
-            # The reference mpi.cpp uses -p, not -t: retry without -t.
+            # mpi.cpp parses -p (not -t): retry without -p if the flag is rejected.
             if not to and (rc != 0 or img is None):
                 before2 = image_snapshot()
                 started2 = time.time_ns()
-                rc, out2, to = run_cmd([mpiexec, "-n", str(p), exe, "-o", str(expected)])
-                out += "\n[fallback without -t]\n" + out2
+                rc, out2, to, wall, cpu = run_cmd(
+                    [mpiexec, *extra, "-n", str(p), exe, "-o", str(expected)], env=env)
+                out += "\n[fallback without -p]\n" + out2
                 img = locate_image(before2, started2)
-                note = "-t unsupported; used fallback"
-            records.append(make_record("mpi", p, trial, rc, out, to, img, note))
+                note = "-p unsupported; used fallback"
+            records.append(make_record("mpi", p, trial, rc, out, to, img, note, wall, cpu))
         good = [r["time_s"] for r in records if r["variant"] == "mpi" and r["threads"] == p
                 and r["time_s"] is not None]
         med = statistics.median(good) if good else None
@@ -388,11 +475,16 @@ def grouped(records, cache):
         g["records"].append(r)
         if r["time_s"] is not None:
             g["times"].append(r["time_s"])
+        for metric in ("wall_s", "user_time_s", "system_time_s", "cpu_s", "effective_cores"):
+            g.setdefault(metric + "_values", []).append(r[metric])
         if r["image"] and (g["image"] is None or cache.get(r["image"], {}).get("valid")):
             g["image"] = r["image"]
     base = {}
     for g in groups.values():
         g["median"] = statistics.median(g["times"]) if g["times"] else None
+        for metric in ("wall_s", "user_time_s", "system_time_s", "cpu_s", "effective_cores"):
+            vals = [v for v in g[metric + "_values"] if v is not None]
+            g[metric] = statistics.median(vals) if vals else None
         info = cache.get(g["image"]) if g["image"] else None
         g["info"] = info
         g["pixels"] = info["width"] * info["height"] if info else None
@@ -403,6 +495,7 @@ def grouped(records, cache):
     for g in groups.values():
         t1 = base.get(g["variant"], {}).get("t1")
         g["speedup"] = (t1 / g["median"]) if (t1 and g["median"]) else None
+        g["efficiency"] = (g["speedup"] / g["threads"]) if g["speedup"] is not None else None
     return groups
 
 
@@ -441,7 +534,7 @@ def stage3(records, cache, groups):
     fig.suptitle("Rendered Mandelbrot sets - Netpbm verification", fontsize=14)
     fig.tight_layout()
     grid = OUT / "rendered_mandelbrot_grid.png"
-    save_figure(fig, grid, dpi=200, bbox_inches="tight")
+    save_figure(fig, grid, dpi=140, bbox_inches="tight")
     plt.close(fig)
     print(f"  grid -> {grid}")
     return grid
@@ -451,7 +544,7 @@ def stage3(records, cache, groups):
 # Stage 4: publication-grade charts
 # ---------------------------------------------------------------------------
 def stage4(groups, threads):
-    fig, axes = plt.subplots(2, 2, figsize=(15, 10))
+    fig, axes = plt.subplots(2, 3, figsize=(19, 10))
     ax = axes.flat[0]
     for name in SHARED:
         xs = [t for t in threads if (name, t) in groups and groups[(name, t)]["throughput"]]
@@ -459,14 +552,17 @@ def stage4(groups, threads):
         label = DISPLAY_NAME[name]
         if xs:
             ax.plot(xs, ys, marker="o", linewidth=2, label=label)
-            if len(ys) > 1 and max(ys) / min(ys) < 1.05:
+            ecs = [groups[(name, t)]["effective_cores"] for t in xs
+                   if groups[(name, t)]["effective_cores"] is not None]
+            if max(xs) >= 4 and (max(ecs) if ecs else 0.0) < 1.35:
                 ax.annotate(f"{label}: -t ignored", (xs[-1], ys[-1]),
                             xytext=(-110, 18), textcoords="offset points", fontsize=8,
                             arrowprops=dict(arrowstyle="->", lw=0.8))
         else:
             ax.text(0.03, 0.90 - 0.07 * SHARED.index(name), f"{label}: HANG / no data",
                     transform=ax.transAxes, fontsize=9, color="firebrick")
-    ax.set(title="A. Strong scaling throughput", xlabel="Threads", ylabel="Pixel updates / s")
+    ax.set(title="A. Strong scaling throughput", xlabel="Sweep (t)",
+           ylabel="Pixel updates / s")
     ax.set_xticks(threads)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8)
@@ -478,22 +574,25 @@ def stage4(groups, threads):
         if xs:
             ax.plot(xs, ys, marker="s", linewidth=2, label=DISPLAY_NAME[name])
     ax.plot(threads, threads, "k--", linewidth=1.5, label="Ideal linear (y = x)")
-    ax.set(title="B. Parallel speedup  S_p = T_1 / T_p", xlabel="Threads", ylabel="Speedup")
+    ax.set(title="B. Parallel speedup  S_p = T_1 / T_p", xlabel="Sweep (t)",
+           ylabel="Speedup")
     ax.set_xticks(threads)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8)
 
     ax = axes.flat[2]
-    ranks = sorted({t for (name, t) in groups if name == "mpi"})
-    vals = [groups[("mpi", p)]["throughput"] or 0 for p in ranks]
-    if ranks:
-        bars = ax.bar([str(p) for p in ranks], vals, color="#2b7bba")
-        for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v, f"{v:,.0f}", ha="center",
-                    va="bottom", fontsize=8)
-    ax.set(title="C. Hybrid MPI + OpenMP scaling", xlabel="MPI ranks (P)",
-           ylabel="Pixel updates / s")
-    ax.grid(alpha=0.3, axis="y")
+    for name in SHARED:
+        xs = [t for t in threads if (name, t) in groups
+              and groups[(name, t)]["efficiency"] is not None]
+        ys = [groups[(name, t)]["efficiency"] for t in xs]
+        if xs:
+            ax.plot(xs, ys, marker="^", linewidth=2, label=DISPLAY_NAME[name])
+    ax.axhline(1.0, color="k", linestyle=":", linewidth=1, label="Ideal (E = 1)")
+    ax.set(title="C. Parallel efficiency  E_p = S_p / p", xlabel="Sweep (t)",
+           ylabel="Efficiency")
+    ax.set_xticks(threads)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
 
     ax = axes.flat[3]
     for name in SHARED:
@@ -509,17 +608,45 @@ def stage4(groups, threads):
         else:
             ax.text(0.03, 0.90 - 0.07 * SHARED.index(name), f"{label}: HANG / no data",
                     transform=ax.transAxes, fontsize=9, color="firebrick")
-    ax.set(title="D. Execution time (seconds vs. Threads)", xlabel="Threads",
+    ax.set(title="D. Execution time (seconds vs. Threads)", xlabel="Sweep (t)",
            ylabel="Median time (s, log scale)")
     ax.set_yscale("log")
     ax.set_xticks(threads)
     ax.grid(alpha=0.3, which="both")
     ax.legend(fontsize=8)
 
-    fig.suptitle("HPC Mandelbrot benchmark - shared-memory and hybrid scaling", fontsize=15)
-    fig.tight_layout()
+    ax = axes.flat[4]
+    ranks = sorted({t for (name, t) in groups if name == "mpi"})
+    vals = [groups[("mpi", p)]["throughput"] or 0 for p in ranks]
+    if ranks:
+        bars = ax.bar([threads.index(p) for p in ranks], vals, color="#2b7bba")
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() / 2, v, f"{v:,.0f}", ha="center",
+                    va="bottom", fontsize=8)
+    ax.set(title="E. Hybrid MPI + OpenMP scaling", xlabel="Sweep (t) (MPI ranks)",
+           ylabel="Pixel updates / s")
+    ax.set_xticks(range(len(threads)))
+    ax.set_xticklabels([str(t) for t in threads])
+    ax.grid(alpha=0.3, axis="y")
+
+    ax = axes.flat[5]
+    for name in SHARED:
+        xs = [t for t in threads if (name, t) in groups
+              and groups[(name, t)]["effective_cores"] is not None]
+        ys = [groups[(name, t)]["effective_cores"] for t in xs]
+        if xs:
+            ax.plot(xs, ys, marker="D", linewidth=2, label=DISPLAY_NAME[name])
+    ax.axhline(1.0, color="k", linestyle=":", linewidth=1, label="Single core")
+    ax.set(title="F. Effective cores (CPU time / wall time)", xlabel="Sweep (t)",
+           ylabel="Cores")
+    ax.set_xticks(threads)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+
+    fig.suptitle(f"HPC Mandelbrot benchmark - {SWEEP_LABEL}", fontsize=15)
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
     path = OUT / "hpc_benchmark_charts.png"
-    save_figure(fig, path, dpi=220, bbox_inches="tight")
+    save_figure(fig, path, dpi=140, bbox_inches="tight")
     plt.close(fig)
     print(f"  charts -> {path}")
     return path
@@ -532,20 +659,43 @@ def fmt(v, spec=".4f"):
     return "N/A" if v is None else format(v, spec)
 
 
+# Row keys line up 1:1 with the summary columns (see columns_for()).
+COLUMN_KEYS = ["variant", "loc", "compile", "format", "t1", "tmax",
+               "throughput", "speedup", "efficiency", "status"]
+NUMERIC_KEYS = {"loc", "t1", "tmax", "throughput", "speedup", "efficiency"}
+
+
+def columns_for(t_end):
+    """Summary column headers, labelled with the final sweep point actually measured."""
+    return ["Variant", "LOC", "Compile", "Format (W×H)", "T_1 (s)",
+            f"T_{t_end} (s)", f"Throughput @ t={t_end} (px/s)",
+            f"Speedup @ t={t_end}", f"Efficiency @ t={t_end}", "Status"]
+
+
 def variant_rows(groups, compiled, threads, machines):
+    """Build one summary row per variant.
+
+    Every aggregate metric (T_end, throughput, speedup, efficiency) is read at
+    the SAME final sweep point ``t_end = axes[-1]`` so the columns are mutually
+    consistent (mixing max() over the whole sweep made efficiency always 1.00 at
+    t=1 and let throughput disagree with T_max).
+    """
     rows = []
+    t_end = threads[-1] if threads else 1
     for name in [*SHARED, "mpi"]:
         e = compiled[name]
         info = next((g["info"] for g in sorted(groups.values(), key=lambda x: x["threads"])
                      if g["variant"] == name and g["info"]), None)
-        axes = [t for t in threads if (name, t) in groups] if name != "mpi" else \
-               [t for t in (1, 2, 4) if t <= machines and (name, t) in groups]
+        axes = [t for t in threads if (name, t) in groups]
         ts = [groups[(name, t)]["median"] for t in axes]
         good = [x for x in ts if x is not None]
-        ths = [groups[(name, t)]["throughput"] for t in axes if groups[(name, t)]["throughput"]]
         sps = [groups[(name, t)]["speedup"] for t in axes if groups[(name, t)]["speedup"]]
         t1 = groups[(name, axes[0])]["median"] if axes else None
-        tmax = groups[(name, axes[-1])]["median"] if axes else None
+        end = groups[(name, axes[-1])] if axes else None
+        tmax = end["median"] if end else None
+        throughput = end["throughput"] if end else None
+        speedup = end["speedup"] if end else None
+        efficiency = end["efficiency"] if end else None
 
         status = []
         if e["status"] != "PASS":
@@ -558,33 +708,39 @@ def variant_rows(groups, compiled, threads, machines):
             status.append("partial HANG")
         if info and not info["valid"]:
             status.append("BLACK/INVALID")
-        if len(ths) > 1 and max(ths) / min(ths) < 1.05:
+        # Effective cores (CPU time / wall time) is the real signal: a variant
+        # that ignores -t never uses more than ~1 core at high thread counts.
+        ecs = [groups[(name, t)]["effective_cores"] for t in axes
+               if groups[(name, t)]["effective_cores"] is not None]
+        max_ec = max(ecs) if ecs else 0.0
+        if good and axes and max(axes) >= 4 and max_ec < 1.35:
             status.append("-t ignored (flat)")
+        elif good and max_ec >= 1.35 and max(sps or [0]) < 1.10:
+            status.append("poor scaling")
         rows.append({
             "variant": DISPLAY_NAME[name], "loc": e["loc"]["total"],
             "compile": ("PASS" if e["status"] == "PASS" else "FAIL")
                        + (f" ({len(e['warnings'])} warn)" if e["warnings"] else ""),
             "format": f"{info['format']} ({info['width']}x{info['height']})" if info else "N/A",
             "t1": fmt(t1), "tmax": fmt(tmax),
-            "throughput": fmt(max(ths), ",.0f") if ths else "N/A",
-            "speedup": fmt(max(sps), ".2f") if sps else "N/A",
+            "throughput": fmt(throughput, ",.0f"),
+            "speedup": fmt(speedup, ".2f"),
+            "efficiency": fmt(efficiency, ".2f"),
             "status": ", ".join(status) if status else "OK",
             "_name": name,
         })
-    return rows
+    return rows, t_end
 
 
-COLUMNS = ["Variant", "LOC", "Compile", "Format (W×H)", "T_1 (s)", "T_max (s)",
-           "Max Throughput (px/s)", "Max Speedup", "Status"]
-
-
-def markdown_table(rows):
-    out = ["| " + " | ".join(COLUMNS) + " |",
-           "|" + "|".join("---" for _ in COLUMNS) + "|"]
+def markdown_table(rows, t_end):
+    columns = columns_for(t_end)
+    out = ["| " + " | ".join(columns) + " |",
+           "|" + "|".join("---" for _ in columns) + "|"]
     for r in rows:
         out.append("| " + " | ".join([
             r["variant"], str(r["loc"]), r["compile"], r["format"],
-            r["t1"], r["tmax"], r["throughput"], r["speedup"], r["status"],
+            r["t1"], r["tmax"], r["throughput"], r["speedup"], r["efficiency"],
+            r["status"],
         ]) + " |")
     return "\n".join(out)
 
@@ -593,7 +749,8 @@ def export_csv(records, groups, compiled):
     path = OUT / "benchmark_summary.csv"
     fields = ["variant", "threads", "trial", "time_s", "median_s", "status",
               "format", "width", "height", "valid", "throughput_px_s",
-              "speedup", "loc", "compile", "note"]
+              "speedup", "efficiency", "user_time_s", "system_time_s", "wall_s", "cpu_s",
+              "effective_cores", "loc", "compile", "note"]
     with path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
@@ -605,7 +762,11 @@ def export_csv(records, groups, compiled):
                 "time_s": fmt(r["time_s"], ".6f"), "median_s": "", "status": r["status"],
                 "format": info["format"] if info else "", "width": info["width"] if info else "",
                 "height": info["height"] if info else "", "valid": info["valid"] if info else "",
-                "throughput_px_s": "", "speedup": "",
+                "throughput_px_s": "", "speedup": "", "efficiency": "",
+                "user_time_s": fmt(r["user_time_s"], ".6f"),
+                "system_time_s": fmt(r["system_time_s"], ".6f"),
+                "wall_s": fmt(r["wall_s"], ".6f"), "cpu_s": fmt(r["cpu_s"], ".6f"),
+                "effective_cores": fmt(r["effective_cores"], ".3f"),
                 "loc": compiled[r["variant"]]["loc"]["total"],
                 "compile": compiled[r["variant"]]["status"], "note": r["note"],
             })
@@ -619,13 +780,40 @@ def export_csv(records, groups, compiled):
                 "height": info["height"] if info else "", "valid": info["valid"] if info else "",
                 "throughput_px_s": fmt(g["throughput"], ".2f"),
                 "speedup": fmt(g["speedup"], ".4f"),
+                "efficiency": fmt(g["efficiency"], ".4f"),
+                "user_time_s": fmt(g["user_time_s"], ".6f"),
+                "system_time_s": fmt(g["system_time_s"], ".6f"),
+                "wall_s": fmt(g["wall_s"], ".6f"), "cpu_s": fmt(g["cpu_s"], ".6f"),
+                "effective_cores": fmt(g["effective_cores"], ".3f"),
                 "loc": compiled[g["variant"]]["loc"]["total"],
                 "compile": compiled[g["variant"]]["status"], "note": "aggregate",
             })
     return path
 
 
-def export_report(rows, groups, records, compiled, threads, machines, cache, csv_path, charts, grid):
+def export_json(rows, groups, records, compiled, threads):
+    path = OUT / "benchmark_summary.json"
+    payload = {
+        "sweep": SWEEP,
+        "sweep_label": SWEEP_LABEL,
+        "physical_cores": psutil.cpu_count(logical=False),
+        "logical_cpus": os.cpu_count(),
+        "summary": [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows],
+        "groups": [{
+            "variant": g["variant"], "threads": g["threads"],
+            "median_s": g["median"], "throughput_px_s": g["throughput"],
+            "speedup": g["speedup"], "efficiency": g["efficiency"],
+            "effective_cores": g["effective_cores"], "wall_s": g["wall_s"],
+            "cpu_s": g["cpu_s"], "valid": g["info"]["valid"] if g["info"] else None,
+        } for g in sorted(groups.values(), key=lambda x: (x["variant"], x["threads"]))],
+        "records": records,
+    }
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def export_report(rows, groups, records, compiled, threads, machines, cache,
+                  csv_path, charts, grid, t_end):
     path = OUT / "benchmark_report.md"
     lines = [
         "# HPC Mandelbrot benchmark report", "",
@@ -633,17 +821,27 @@ def export_report(rows, groups, records, compiled, threads, machines, cache, csv
         f"- Machine: {machines} logical CPUs; Python {sys.version.split()[0]}",
         f"- Compiler: g++ (MinGW-W64 UCRT64); flags `-O3 -Wall -Wextra`",
         f"- Trials: {TRIALS} per thread count; per-run timeout: {int(TIMEOUT_S)} s",
-        f"- Thread sweep: {threads}", "",
-        "## Summary", "", markdown_table(rows), "",
+        f"- {SWEEP_LABEL}",
+        f"- Physical cores: {psutil.cpu_count(logical=False) or 'N/A'}; logical CPUs: {threads[-1] if threads else 'N/A'}",
+        "", "## Summary", "", markdown_table(rows, t_end), "",
+        "**Methodology notes.**", "",
+        "- Original LLM-generated C++ defaults are preserved "
+        "(`1920x1080` for async/par_algo/coroutines vs `2048x2048` for OpenMP/MPI), "
+        f"so raw runtimes (`T_1`, `T_{t_end}`) should not be compared directly across "
+        "resolutions — compare `Throughput (px/s)` instead.",
+        "- `par_algo` retains its original cardioid / period-2 bulb early-exit "
+        "optimization, which accounts for its higher pixel throughput versus the pure "
+        "iterative variants.", "",
         "## Per-thread medians", "",
-        "| Variant | Threads | Median time (s) | Throughput (px/s) | Speedup | Image |",
-        "|---|---:|---:|---:|---:|---|",
+        "| Variant | Threads | Median time (s) | Throughput (px/s) | Speedup | Efficiency | Effective cores | Image |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for g in sorted(groups.values(), key=lambda x: (x["variant"], x["threads"])):
         info = g["info"]
         label = DISPLAY_NAME.get(g["variant"], g["variant"])
         lines.append(f"| {label} | {g['threads']} | {fmt(g['median'])} | "
                      f"{fmt(g['throughput'], ',.0f')} | {fmt(g['speedup'], '.2f')} | "
+                     f"{fmt(g['efficiency'], '.2f')} | {fmt(g['effective_cores'], '.2f')} | "
                      f"{info['format'] + ' ' + str(info['width']) + 'x' + str(info['height']) if info else 'N/A'} |")
     lines += ["", "## Image verification details", "",
               "| File | Format | W x H | Payload bytes | Zero bytes | Status |",
@@ -652,7 +850,13 @@ def export_report(rows, groups, records, compiled, threads, machines, cache, csv
         lines.append(f"| {Path(p).name} | {info['format'] or '?'} | "
                      f"{info['width']}x{info['height']} | {info['payload_len']} | "
                      f"{info['zero_frac']:.2%} | {info['reason']} |")
-    lines += ["", "## Notes", ""]
+    lines += ["", "## Notes", "",
+              "- Effective cores = median(CPU user+system time / wall time) per variant/thread; "
+              "MPI sums CPU across all ranks.",
+              "- `-t ignored (flat)` is flagged when effective cores at t>=4 stay below 1.35; "
+              "multi-core runs with speedup < 1.10 are labelled `poor scaling` instead.",
+              f"- T_{t_end} / Throughput / Speedup / Efficiency are all measured at the "
+              f"same final sweep point t={t_end}.", ""]
     notes = sorted({r["note"] for r in records if r["note"]})
     lines += [f"- {n}" for n in notes] or ["- No argument fallbacks were required."]
     if any(r["timeout"] for r in records):
@@ -663,25 +867,59 @@ def export_report(rows, groups, records, compiled, threads, machines, cache, csv
               f"- Raw + aggregate metrics: `{csv_path.relative_to(ROOT)}`",
               f"- Charts: `{charts.relative_to(ROOT)}`",
               f"- Render grid: `{grid.relative_to(ROOT)}`",
+              f"- Structured data: `{(OUT / 'benchmark_summary.json').relative_to(ROOT)}`",
               f"- Converted previews: `{PREVIEWS.relative_to(ROOT)}/`", ""]
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
 
 
-def show(rows, charts, grid):
+def _status_badge(text):
+    """Colored pill: green for OK, red for hard failures, amber for warnings."""
+    t = str(text).strip()
+    if t == "OK":
+        cls = "ok"
+    elif ("FAIL" in t) or ("INVALID" in t) or ("HANG/TIMEOUT" in t):
+        cls = "bad"
+    else:
+        cls = "warn"
+    return f'<span class="badge {cls}">{html.escape(t)}</span>'
+
+
+def show(rows, charts, grid, t_end):
     """Build a single-file HTML dashboard and open it in the default browser."""
     path = OUT / "dashboard.html"
-    keys = ["variant", "loc", "compile", "format", "t1", "tmax",
-            "throughput", "speedup", "status"]
+    columns = columns_for(t_end)
+    keys = COLUMN_KEYS
 
     def image_tag(p, alt):
         data = base64.b64encode(Path(p).read_bytes()).decode("ascii")
         return f'<img src="data:image/png;base64,{data}" alt="{html.escape(alt)}">'
 
-    thead = "".join(f"<th>{html.escape(c)}</th>" for c in COLUMNS)
+    def make_cell(key, value):
+        if key == "status":
+            return f'<td class="status">{_status_badge(value)}</td>'
+        cls = ' class="num"' if key in NUMERIC_KEYS else ""
+        return f"<td{cls}>{html.escape(str(value))}</td>"
+
+    thead = "".join(
+        (f'<th class="num">{html.escape(c)}</th>' if k in NUMERIC_KEYS
+         else f"<th>{html.escape(c)}</th>")
+        for c, k in zip(columns, keys)
+    )
     tbody = "\n".join(
-        "<tr>" + "".join(f"<td>{html.escape(str(r[k]))}</td>" for k in keys) + "</tr>"
+        "<tr>" + "".join(make_cell(k, r[k]) for k in keys) + "</tr>"
         for r in rows
+    )
+    note = (
+        '<p class="note"><strong>Methodology notes.</strong> '
+        "Original LLM-generated C++ defaults are preserved "
+        "(<code>1920&times;1080</code> for async/par_algo/coroutines vs "
+        "<code>2048&times;2048</code> for OpenMP/MPI), so raw runtimes "
+        f"(<code>T_1</code>, <code>T_{t_end}</code>) should not be compared directly "
+        "across resolutions &mdash; use <code>Throughput (px/s)</code> instead. "
+        "<code>par_algo</code> retains its original cardioid / period-2 bulb early-exit "
+        "optimization, which accounts for its higher pixel throughput versus the pure "
+        "iterative variants.</p>"
     )
     doc = f"""<!doctype html>
 <html lang="en">
@@ -696,19 +934,33 @@ def show(rows, charts, grid):
   table {{ border-collapse: collapse; width: 100%; background: #fff; box-shadow: 0 1px 4px #0001; }}
   th, td {{ border: 1px solid #d0d5dd; padding: .55rem .7rem; text-align: left; font-size: .9rem; }}
   th {{ background: #1f4e79; color: #fff; }}
+  th.num, td.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
   tr:nth-child(even) td {{ background: #f2f6fa; }}
+  td.status {{ white-space: nowrap; }}
+  .badge {{ display: inline-block; padding: .12rem .5rem; border-radius: .7rem;
+            font-size: .8rem; font-weight: 600; }}
+  .badge.ok {{ background: #e3f5e9; color: #1e7a3c; }}
+  .badge.warn {{ background: #fff3d6; color: #9a6400; }}
+  .badge.bad {{ background: #fde3e3; color: #b3261e; }}
+  .note {{ font-size: .85rem; color: #4a4a4a; background: #fff; border: 1px solid #d0d5dd;
+           border-left: 4px solid #1f4e79; padding: .7rem .9rem; margin-top: 1rem;
+           line-height: 1.5; }}
   img {{ display: block; width: 100%; height: auto; background: #fff; border: 1px solid #d0d5dd; }}
 </style>
 </head>
 <body>
 <h1>HPC Mandelbrot Benchmark Dashboard</h1>
+<p><strong>{html.escape(SWEEP_LABEL)}</strong> &middot; efficiency = speedup / threads</p>
 <h2>Summary metrics</h2>
+<div style="overflow-x: auto;">
 <table>
 <thead><tr>{thead}</tr></thead>
 <tbody>
 {tbody}
 </tbody>
 </table>
+</div>
+{note}
 <h2>Scaling &amp; execution time</h2>
 {image_tag(charts, "HPC benchmark charts: throughput, speedup, MPI scaling, execution time")}
 <h2>Rendered Mandelbrot verification grid</h2>
@@ -757,15 +1009,17 @@ def main():
     charts = stage4(groups, threads)
     print("\n=== Stage 5: summary report & display ===")
     csv_path = export_csv(records, groups, compiled)
-    rows = variant_rows(groups, compiled, threads, machines)
+    rows, t_end = variant_rows(groups, compiled, threads, machines)
+    json_path = export_json(rows, groups, records, compiled, threads)
     report = export_report(rows, groups, records, compiled, threads, machines,
-                           cache, csv_path, charts, grid)
-    table = markdown_table(rows)
+                           cache, csv_path, charts, grid, t_end)
+    table = markdown_table(rows, t_end)
     print("\n" + table + "\n")
     print(f"CSV:    {csv_path}")
+    print(f"JSON:   {json_path}")
     print(f"Report: {report}")
     print("\nAll stages complete - opening dashboard...")
-    dashboard = show(rows, charts, grid)
+    dashboard = show(rows, charts, grid, t_end)
     print(f"Dashboard: {dashboard}")
 
 
